@@ -67,15 +67,18 @@ class VerifyCommand extends TerminusCommand implements SiteAwareInterface, Reque
      * @option no-recheck Only show the status: no recheck and no other changes
      * @option recheck Recheck even within the cooldown or before the records are in DNS
      * @option cert-txt Show the _acme-challenge TXT record for step 2 instead of the DCV CNAME, for DNS that can't take the CNAME
+     * @option plain Plain text for copying: no tables or colors, one field per line
      *
      * @usage <site>.<env> <domain_name> Rechecks <domain_name> and shows its status and DNS records.
      * @usage <site>.<env> <domain_name> --no-recheck Shows the status without a recheck.
      * @usage <site>.<env> <domain_name> --method=http Switches to HTTP validation and rechecks.
+     * @usage <site>.<env> <domain_name> --plain Shows the records as plain lines, for copying.
      *
      * @throws \Pantheon\Terminus\Exceptions\TerminusException
      */
-    public function verify($site_env, $domain, $options = ['method' => null, 'no-recheck' => false, 'recheck' => false, 'cert-txt' => false])
+    public function verify($site_env, $domain, $options = ['method' => null, 'no-recheck' => false, 'recheck' => false, 'cert-txt' => false, 'plain' => false])
     {
+        $this->setPlainOutput(!empty($options['plain']));
         $env = $this->getEnv($site_env);
         $site = $this->getSiteById($site_env);
         $siteEnv = $site->getName() . '.' . $env->getName();

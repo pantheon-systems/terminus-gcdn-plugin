@@ -947,4 +947,37 @@ final class VerifyCommandTest extends CommandHarness
         }
         $this->assertStringContainsString('HTTP validation can\'t pass while this domain is served through Cloudflare', $this->plain());
     }
+
+    /** --plain: no tables or colors, one field per line, nothing wrapped even on a narrow terminal. */
+    public function testPlainOutput(): void
+    {
+        putenv('COLUMNS=40');
+        $this->cmd = new TestVerifyCommand();
+        $this->wire($this->cmd);
+        $decorated = new BufferedOutput(BufferedOutput::VERBOSITY_NORMAL, true);
+        $this->cmd->setOutput($decorated);
+        $domain = $this->domain(F::PENDING_CERT);
+        $this->domainsList($domain);
+        $this->on('PATCH', self::PATCH_PATH, $this->apiResult(200, 'ok'));
+        $this->on('POST', self::VERIFY_PATH, $this->apiResult(200, (object) []));
+        $this->cmd->verify('my-site.live', 'cert.example.com', ['method' => null, 'no-recheck' => true, 'plain' => true]);
+        $out = $decorated->fetch();
+
+        $this->assertStringNotContainsString("\033[", $out, 'no colors');
+        foreach (['│', '┌', '└', '─'] as $border) {
+            $this->assertStringNotContainsString($border, $out, 'no table borders');
+        }
+        $this->assertStringContainsString("2. Certificate (DCV CNAME): not done: Cloudflare issues the certificate once this record is in place\n", $out);
+        $this->assertStringContainsString("Type: CNAME (DNS only)\nName: _acme-challenge.cert.example.com\nValue: cert.example.com.dc5ecddca9c0e249.dcv.cloudflare.com.\nAction: ", $out);
+        $this->assertStringContainsString('Option: HTTP validation: Since the hostname status is active', $out);
+        $this->assertStringContainsString("What can be done: Switch DNS (step 3), then run: terminus gcdn:verify my-site.live cert.example.com --method=http\n", $out);
+    }
+
+    public function testDefaultOutputStillUsesTables(): void
+    {
+        $this->verifyFixture(F::PENDING_CERT, true, ['no-recheck' => true]);
+        $out = $this->plain();
+        $this->assertStringContainsString('│', $out);
+        $this->assertStringNotContainsString('Name: _acme-challenge.cert.example.com', $out);
+    }
 }

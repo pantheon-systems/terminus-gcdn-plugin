@@ -196,4 +196,17 @@ final class DnsCommandTest extends CommandHarness
         $this->assertSame(1, $this->dns($this->domain(F::CDN_BLANK)));
         $this->assertStringNotContainsString('Not on GCDN', $this->plain());
     }
+
+    public function testPlainOutput(): void
+    {
+        $cmd = new DnsCommand();
+        $this->wire($cmd);
+        $this->domainsList($this->domain(F::PENDING));
+        $cmd->dns('my-site.live', ['plain' => true]);
+        $out = $this->plain();
+        $this->assertStringNotContainsString('│', $out);
+        $this->assertMatchesRegularExpression('/^ *Name: _cf-custom-hostname\\.pending\\.example\\.com$/m', $out);
+        $this->assertMatchesRegularExpression('/^ *Type: TXT$/m', $out);
+        $this->assertMatchesRegularExpression('/^ *Action: /m', $out);
+    }
 }

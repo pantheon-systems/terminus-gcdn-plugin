@@ -39,13 +39,17 @@ class O2oCommand extends TerminusCommand implements SiteAwareInterface, RequestA
      * @param string $site_env Site & environment in the format `site-name.env`
      * @param string|null $domain Domain e.g. `example.com` (defaults to all GCDN custom domains on the environment)
      *
+     * @option plain Plain text for copying: no tables or colors, one field per line
+     *
      * @usage <site>.<env> Generates O2O records for all GCDN custom domains on <site>'s <env> environment.
      * @usage <site>.<env> <domain_name> Generates O2O records for <domain_name> only.
+     * @usage <site>.<env> <domain_name> --plain Shows the records as plain lines, for copying.
      *
      * @throws \Pantheon\Terminus\Exceptions\TerminusException
      */
-    public function o2o($site_env, $domain = null)
+    public function o2o($site_env, $domain = null, $options = ['plain' => false])
     {
+        $this->setPlainOutput(!empty($options['plain']));
         $env = $this->getEnv($site_env);
         $site = $this->getSiteById($site_env);
         $siteEnv = $site->getName() . '.' . $env->getName();

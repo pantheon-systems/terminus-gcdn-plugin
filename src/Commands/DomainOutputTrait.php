@@ -13,9 +13,21 @@ use Symfony\Component\Console\Terminal;
  * Colors are only written when the output is decorated, so `--no-ansi` and
  * piped output stay plain (P16). Raw ANSI codes bypass Symfony's formatter,
  * which is why this checks isDecorated() itself.
+ *
+ * `--plain` drops the tables and colors: each record prints as `Label: value`
+ * lines, never wrapped, so a value copies whole (double-click selects it,
+ * since names and values have no spaces).
  */
 trait DomainOutputTrait
 {
+    private bool $plainOutput = false;
+
+    /** `--plain`: no tables or colors, one field per line. */
+    protected function setPlainOutput(bool $plain): void
+    {
+        $this->plainOutput = $plain;
+    }
+
     private static array $styles = [
         'yellow' => "\033[33m",
         'green' => "\033[32m",
@@ -27,7 +39,7 @@ trait DomainOutputTrait
 
     protected function paint(string $text, string ...$styles): string
     {
-        if ($styles === [] || !$this->output()->isDecorated()) {
+        if ($styles === [] || $this->plainOutput || !$this->output()->isDecorated()) {
             return $text;
         }
         $codes = implode('', array_map(fn($style) => self::$styles[$style], $styles));
@@ -387,6 +399,10 @@ trait DomainOutputTrait
      */
     private function writeStepTable(string $title, string $color, array $rows, string $pad): void
     {
+        if ($this->plainOutput) {
+            $this->writePlainStep($title, $rows, $pad);
+            return;
+        }
         $label = 'Action required';
         $lines = [];
         $previous = 'span';
@@ -512,6 +528,46 @@ trait DomainOutputTrait
             $previous = $line['kind'];
         }
         $this->output()->writeln($rule('└', '┘', $previous, null));
+    }
+
+    /**
+     * writeStepTable's rows as `Label: value` lines (--plain). Nothing is
+     * wrapped, and a blank line separates records.
+     */
+    private function writePlainStep(string $title, array $rows, string $pad): void
+    {
+        $this->line($title, $pad);
+        foreach ($rows as $row) {
+            if (isset($row['span'])) {
+                foreach (explode("\n", $row['span']) as $part) {
+                    $this->line($part, $pad);
+                }
+                continue;
+            }
+            if (isset($row['notice'])) {
+                $details = explode("\n", $row['details']);
+                if (count($details) === 1) {
+                    $this->line("{$row['notice']}: {$details[0]}", $pad);
+                } else {
+                    $this->line("{$row['notice']}:", $pad);
+                    foreach ($details as $part) {
+                        $this->line("  {$part}", $pad);
+                    }
+                }
+                if ($row['fix'] !== null) {
+                    $this->line("What can be done: {$row['fix']}", $pad);
+                }
+                continue;
+            }
+            [$type, $name, $value, $action] = array_values($row);
+            $this->line('');
+            $this->line('Type: ' . str_replace("\n", ' ', $type), $pad);
+            $this->line("Name: {$name}", $pad);
+            foreach (explode("\n", $value) as $part) {
+                $this->line("Value: {$part}", $pad);
+            }
+            $this->line("Action: {$action[0]}", $pad);
+        }
     }
 
     /**

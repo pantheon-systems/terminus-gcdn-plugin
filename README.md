@@ -79,6 +79,14 @@ The TXT value changes with every certificate order, so add it as shown that day.
 
 Once the domain is ready or active, point it to Pantheon with one of the two options in the step 3 table (`gcdn:verify` or `gcdn:dns`): option 1, the CNAME, or option 2, the A and AAAA records. "In DNS now" shows what DNS returns today. For a domain proxied by Cloudflare, those are Cloudflare's own addresses, not your records, and the status says "behind Cloudflare". In your own Cloudflare account, use option 1 set to Proxied: delete the A and AAAA records for the name first, since Cloudflare won't add a CNAME next to them.
 
+### Plain output for copying
+
+`gcdn:verify`, `gcdn:dns`, `gcdn:o2o` and `gcdn:challenge` take `--plain`: no tables or colors, and each record prints as `Type:`, `Name:`, `Value:` and `Action:` lines that never wrap. Double-click a name or value to select just that value. Without `--plain`, the output is the usual tables.
+
+```
+terminus gcdn:verify <site>.<env> <domain> --plain
+```
+
 ### Exit codes
 
 `gcdn:verify`, `gcdn:dns` and `gcdn:o2o` exit `0` when every domain they report on is active or ready, and `1` when one isn't ready yet, needs action, isn't found, or its status is unavailable. `gcdn:challenge` exits `1` when a toggle fails. Scripts can rely on this since 0.5.0.

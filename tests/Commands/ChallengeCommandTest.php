@@ -278,4 +278,17 @@ final class ChallengeCommandTest extends CommandHarness
         $this->assertSame(1, $cmd->challenge('my-site.live', 'pending.example.com', ['method' => 'http', 'all' => false]));
         $this->assertStringContainsString('error (PATCH failed, HTTP 500)', $this->plain());
     }
+
+    public function testPlainHasNoColors(): void
+    {
+        $cmd = new ChallengeCommand();
+        $this->wire($cmd);
+        $decorated = new \Symfony\Component\Console\Output\BufferedOutput(\Symfony\Component\Console\Output\BufferedOutput::VERBOSITY_NORMAL, true);
+        $cmd->setOutput($decorated);
+        $this->domainsList($this->domain(F::PENDING));
+        $cmd->challenge('my-site.live', 'pending.example.com', ['method' => null, 'all' => false, 'plain' => true]);
+        $out = $decorated->fetch();
+        $this->assertStringNotContainsString("\033[", $out);
+        $this->assertStringContainsString('Name:  _cf-custom-hostname.pending.example.com', $out);
+    }
 }

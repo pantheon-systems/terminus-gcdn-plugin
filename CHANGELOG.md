@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (0.6.0)
+
+### Added
+
+- **`gcdn:cert:*`: self-service custom certificates on Next-Gen GCDN** (EDRT-9974), for organizations with the custom certificate add-on: `allotment`, `csr`, `csr:list`, `upload`, `apply`, `list`, `remove` and `delete`. Pantheon generates and keeps the private key; the plugin refuses to send one. Errors are shown as the server sends them. Renewals at the limit, retired and expired certificates, and `--delete-retired` follow the server's renewal rules (EDRT-10008).
+
 ## 0.5.1 (2026-11-03)
 
 ### Fixed

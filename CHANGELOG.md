@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased (0.6.0)
+## 1.0.0 (unreleased)
+
+From 1.0.0 the plugin follows semantic versioning: command names, options and exit codes change only in a new major version.
+
+### Upgrading
+
+- **From 0.5.1:** run `terminus gcdn:update`. Terminus recorded 0.5.1 as `^0.5.1`, which stops below 0.6.0, so `terminus self:plugin:update` can't reach 1.0.0; `gcdn:update` reinstalls the plugin instead.
+- **From 0.4.0 or earlier:** reinstall once:
+
+  ```
+  terminus self:plugin:uninstall pantheon-systems/terminus-gcdn-plugin
+  terminus self:plugin:install pantheon-systems/terminus-gcdn-plugin
+  ```
+- **From 1.0.0 on:** Terminus records `^1.0.0`, so `terminus self:plugin:update` (or `gcdn:update`) reaches every 1.x release without a reinstall.
 
 ### Added
 

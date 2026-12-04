@@ -60,6 +60,7 @@ class ChallengeCommand extends TerminusCommand implements SiteAwareInterface, Re
      * @param string|null $domain Domain e.g. `example.com` (omit when using --all)
      * @option method Set the challenge method: dns or http
      * @option all Apply to all Cloudflare custom domains on the environment (requires --method)
+     * @option plain Plain text for copying: no colors
      *
      * @usage <site>.<env> <domain> Shows the current challenge method and records for <domain>.
      * @usage <site>.<env> <domain> --method=http Switches <domain> to HTTP certificate challenges.
@@ -67,8 +68,9 @@ class ChallengeCommand extends TerminusCommand implements SiteAwareInterface, Re
      *
      * @throws \Pantheon\Terminus\Exceptions\TerminusException
      */
-    public function challenge($site_env, $domain = null, $options = ['method' => null, 'all' => false])
+    public function challenge($site_env, $domain = null, $options = ['method' => null, 'all' => false, 'plain' => false])
     {
+        $this->setPlainOutput(!empty($options['plain']));
         $env = $this->getEnv($site_env);
         $site = $this->getSiteById($site_env);
         $method = $options['method'];
@@ -271,7 +273,7 @@ class ChallengeCommand extends TerminusCommand implements SiteAwareInterface, Re
             $reason = $state->zoneHold() ? 'zone_hold' : 'action_required';
         } elseif ($state->ready()) {
             $reason = 'ready';
-        } elseif ($requestedApiMethod === 'http' && $state->candidate()) {
+        } elseif ($requestedApiMethod === 'http' && $state->routedThroughCloudflare()) {
             $reason = 'candidate_http';
         } elseif ($state->verifyMethod() === $requestedApiMethod) {
             $reason = 'same_method';
@@ -332,7 +334,7 @@ class ChallengeCommand extends TerminusCommand implements SiteAwareInterface, Re
                 'Domain ownership verification must be completed before HTTP-01 challenges can succeed.',
                 'yellow'
             ));
-            if ($state->candidate()) {
+            if ($state->routedThroughCloudflare()) {
                 $this->line($this->paint(
                     'This domain is served through Cloudflare today, which intercepts HTTP validation. Use DNS, and see "terminus gcdn:o2o".',
                     'yellow'

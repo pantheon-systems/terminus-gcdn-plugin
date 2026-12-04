@@ -84,6 +84,15 @@ final class ChallengeCommandTest extends CommandHarness
         $this->assertStringContainsString('skipped (active)', $this->plain());
     }
 
+    public function testHttpSkippedForO2oOnceOwnershipIsConfirmed(): void
+    {
+        $domain = $this->domain(F::PENDING_CERT);
+        $domain->challenges->cloudflare_routed_o2o_candidate = true;
+        $this->challenge('cert.example.com', ['method' => 'http'], $domain);
+        $this->assertSame([], $this->writes());
+        $this->assertStringContainsString('served through Cloudflare', $this->plain());
+    }
+
     public function testSameMethodIsSkipped(): void
     {
         $this->challenge('pending.example.com', ['method' => 'dns'], $this->domain(F::PENDING));
@@ -268,5 +277,18 @@ final class ChallengeCommandTest extends CommandHarness
         $this->on('PATCH', self::PATCH_PATH, $this->apiResult(500, 'Something went wrong. Please try again.'));
         $this->assertSame(1, $cmd->challenge('my-site.live', 'pending.example.com', ['method' => 'http', 'all' => false]));
         $this->assertStringContainsString('error (PATCH failed, HTTP 500)', $this->plain());
+    }
+
+    public function testPlainHasNoColors(): void
+    {
+        $cmd = new ChallengeCommand();
+        $this->wire($cmd);
+        $decorated = new \Symfony\Component\Console\Output\BufferedOutput(\Symfony\Component\Console\Output\BufferedOutput::VERBOSITY_NORMAL, true);
+        $cmd->setOutput($decorated);
+        $this->domainsList($this->domain(F::PENDING));
+        $cmd->challenge('my-site.live', 'pending.example.com', ['method' => null, 'all' => false, 'plain' => true]);
+        $out = $decorated->fetch();
+        $this->assertStringNotContainsString("\033[", $out);
+        $this->assertStringContainsString('Name:  _cf-custom-hostname.pending.example.com', $out);
     }
 }

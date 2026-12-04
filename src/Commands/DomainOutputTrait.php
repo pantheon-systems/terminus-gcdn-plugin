@@ -7,15 +7,27 @@ use Pantheon\TerminusGCDN\CloudflareIps;
 use Symfony\Component\Console\Terminal;
 
 /**
- * Output helpers shared by gcdn:verify, gcdn:dns, gcdn:o2o and
- * gcdn:challenge.
+ * Output helpers shared by gcdn:verify, gcdn:dns, gcdn:o2o, gcdn:challenge
+ * and gcdn:cert:list.
  *
  * Colors are only written when the output is decorated, so `--no-ansi` and
  * piped output stay plain (P16). Raw ANSI codes bypass Symfony's formatter,
  * which is why this checks isDecorated() itself.
+ *
+ * `--plain` drops the tables and colors: each record prints as `Label: value`
+ * lines, never wrapped, so a value copies whole (double-click selects it,
+ * since names and values have no spaces).
  */
 trait DomainOutputTrait
 {
+    private bool $plainOutput = false;
+
+    /** `--plain`: no tables or colors, one field per line. */
+    protected function setPlainOutput(bool $plain): void
+    {
+        $this->plainOutput = $plain;
+    }
+
     private static array $styles = [
         'yellow' => "\033[33m",
         'green' => "\033[32m",
@@ -27,7 +39,7 @@ trait DomainOutputTrait
 
     protected function paint(string $text, string ...$styles): string
     {
-        if ($styles === [] || !$this->output()->isDecorated()) {
+        if ($styles === [] || $this->plainOutput || !$this->output()->isDecorated()) {
             return $text;
         }
         $codes = implode('', array_map(fn($style) => self::$styles[$style], $styles));
@@ -124,7 +136,7 @@ trait DomainOutputTrait
     {
         $this->writeOwnershipStep($state, $found, $pad);
         $this->line('');
-        $this->writeCertificateStep($state, $found, $certTxt, $pad);
+        $this->writeCertificateStep($state, $found, $certTxt, $pad, $siteEnv);
         $this->line('');
         $this->writeTrafficStep($state, $pad, $siteEnv, $o2o);
     }
@@ -187,12 +199,12 @@ trait DomainOutputTrait
         return 'Make sure the TXT record above is in DNS with the value shown, then run gcdn:verify.';
     }
 
-    private function writeCertificateStep(ChallengeState $state, array $found, bool $certTxt, string $pad): void
+    private function writeCertificateStep(ChallengeState $state, array $found, bool $certTxt, string $pad, ?string $siteEnv = null): void
     {
         $done = $state->active() || $state->ready();
         if ($certTxt && !$done) {
             [$status, $color, $rows] = $this->certTxtStep($state, $found);
-            $this->writeStepTable("2. Certificate (TXT record): {$status}", $color, array_merge($rows, $this->certErrorNotices($state, true)), $pad);
+            $this->writeStepTable("2. Certificate (TXT record): {$status}", $color, array_merge($rows, $this->certErrorNotices($state, true), $this->httpOptionNotices($state, $siteEnv)), $pad);
             return;
         }
 
@@ -246,7 +258,31 @@ trait DomainOutputTrait
         [$status, $color] = $matches ? ['in DNS, waiting for Cloudflare to issue the certificate', 'yellow'] : [$notDone, 'red'];
         $this->writeStepTable("2. Certificate (DCV CNAME): {$status}", $color, array_merge([
             ["CNAME\n(DNS only)", $dcv['name'], "{$dcv['value']}.", $action],
-        ], $this->certErrorNotices($state, false)), $pad);
+        ], $this->certErrorNotices($state, false), $this->httpOptionNotices($state, $siteEnv)), $pad);
+    }
+
+    /**
+     * The HTTP validation option while the certificate waits on its DNS
+     * record (ChallengeState::httpValidationOption()).
+     */
+    private function httpOptionNotices(ChallengeState $state, ?string $siteEnv): array
+    {
+        if (!$state->httpValidationOption()) {
+            return [];
+        }
+        return [$this->notice(
+            'Option: HTTP validation',
+            'Since the hostname status is active, you may switch DNS to Pantheon (step 3) and validate over HTTP '
+            . 'instead of adding this record. NOTE: We only recommend this if you are troubleshooting activating '
+            . 'your hostname\'s managed certificate. The domain may fail to resolve for several minutes until the '
+            . 'certificate is issued.',
+            'yellow',
+            sprintf(
+                'Switch DNS (step 3), then run: terminus gcdn:verify %s %s --method=http',
+                $siteEnv ?? '<site>.<env>',
+                $state->hostname()
+            )
+        )];
     }
 
     /** Cloudflare's certificate errors, word for word, while step 2 isn't done. */
@@ -270,6 +306,9 @@ trait DomainOutputTrait
             [$status, $color] = ['not done: switch whenever you\'re ready', 'red'];
         } else {
             [$status, $color] = [$state->ownershipDoneCertPending() ? 'not yet: after step 2' : 'not yet: after steps 1 and 2', 'red'];
+            if ($state->httpValidationOption()) {
+                $status .= ', or now with HTTP validation (see step 2)';
+            }
         }
         $this->writeTrafficRecords($state, $pad, "3. Switch traffic to Pantheon: {$status}", $color, $open, $siteEnv, $o2o);
     }
@@ -360,6 +399,10 @@ trait DomainOutputTrait
      */
     private function writeStepTable(string $title, string $color, array $rows, string $pad): void
     {
+        if ($this->plainOutput) {
+            $this->writePlainStep($title, $rows, $pad);
+            return;
+        }
         $label = 'Action required';
         $lines = [];
         $previous = 'span';
@@ -488,6 +531,108 @@ trait DomainOutputTrait
     }
 
     /**
+     * A lined table for one record: $title across the top in $color, then a
+     * Label / Value row per field. $fields are [label, value, color]; a value's
+     * own line breaks become lines of the cell (one domain per line).
+     *
+     * The table is as wide as its longest value, up to the terminal. Values
+     * wrap at spaces, dots, colons, commas and hyphens only when the terminal
+     * is too narrow, so an ID or a domain stays whole and copies in one piece.
+     * With --plain, each field is a `Label: value` line instead.
+     */
+    protected function writeFieldTable(string $title, string $color, array $fields, string $pad = ''): void
+    {
+        if ($this->plainOutput) {
+            $this->line($title, $pad);
+            foreach ($fields as [$label, $value]) {
+                foreach (explode("\n", (string) $value) as $part) {
+                    $this->line("{$label}: {$part}", $pad);
+                }
+            }
+            return;
+        }
+
+        $labelWidth = 0;
+        $valueWidth = 0;
+        foreach ($fields as [$label, $value]) {
+            $labelWidth = max($labelWidth, strlen($label));
+            foreach (explode("\n", (string) $value) as $part) {
+                $valueWidth = max($valueWidth, strlen($part));
+            }
+        }
+        // Inside the borders: two columns, their padding, and the " │ " between them.
+        $available = max(10, $this->tableWidth() - strlen($pad) - 4);
+        $valueWidth = max($valueWidth, strlen($title) - $labelWidth - 3);
+        $valueWidth = max(10, min($valueWidth, $available - $labelWidth - 3));
+        $total = $labelWidth + $valueWidth + 3;
+
+        $rule = function (string $left, string $right, string $joint) use ($labelWidth, $valueWidth, $pad): string {
+            return $pad . $left . str_repeat('─', $labelWidth + 2) . $joint . str_repeat('─', $valueWidth + 2) . $right;
+        };
+        $cell = function (string $text, int $width, string ...$styles): string {
+            return ($text !== '' && $styles !== [] ? $this->paint($text, ...$styles) : $text)
+                . str_repeat(' ', max(0, $width - strlen($text)));
+        };
+
+        $this->output()->writeln($pad . '┌' . str_repeat('─', $total + 2) . '┐');
+        foreach ($this->wrapText($title, $total) as $part) {
+            $this->output()->writeln($pad . '│ ' . $cell($part, $total, ...array_filter([$color, 'bold'])) . ' │');
+        }
+        $joint = '┬';
+        foreach ($fields as [$label, $value, $valueColor]) {
+            $this->output()->writeln($rule('├', '┤', $joint));
+            $joint = '┼';
+            foreach ($this->wrapText((string) $value, $valueWidth) as $n => $part) {
+                $this->output()->writeln(
+                    $pad . '│ ' . $cell($n === 0 ? $label : '', $labelWidth, 'bold')
+                    . ' │ ' . $cell($part, $valueWidth, ...array_filter([$valueColor])) . ' │'
+                );
+            }
+        }
+        $this->output()->writeln($rule('└', '┘', '┴'));
+    }
+
+    /**
+     * writeStepTable's rows as `Label: value` lines (--plain). Nothing is
+     * wrapped, and a blank line separates records.
+     */
+    private function writePlainStep(string $title, array $rows, string $pad): void
+    {
+        $this->line($title, $pad);
+        foreach ($rows as $row) {
+            if (isset($row['span'])) {
+                foreach (explode("\n", $row['span']) as $part) {
+                    $this->line($part, $pad);
+                }
+                continue;
+            }
+            if (isset($row['notice'])) {
+                $details = explode("\n", $row['details']);
+                if (count($details) === 1) {
+                    $this->line("{$row['notice']}: {$details[0]}", $pad);
+                } else {
+                    $this->line("{$row['notice']}:", $pad);
+                    foreach ($details as $part) {
+                        $this->line("  {$part}", $pad);
+                    }
+                }
+                if ($row['fix'] !== null) {
+                    $this->line("What can be done: {$row['fix']}", $pad);
+                }
+                continue;
+            }
+            [$type, $name, $value, $action] = array_values($row);
+            $this->line('');
+            $this->line('Type: ' . str_replace("\n", ' ', $type), $pad);
+            $this->line("Name: {$name}", $pad);
+            foreach (explode("\n", $value) as $part) {
+                $this->line("Value: {$part}", $pad);
+            }
+            $this->line("Action: {$action[0]}", $pad);
+        }
+    }
+
+    /**
      * The one "Next:" line for the state. Ready domains get the cutover
      * options instead (in the step tables). $rechecked: this run (or one
      * within the cooldown) asked Cloudflare to check again.
@@ -505,6 +650,9 @@ trait DomainOutputTrait
             $this->line($rechecked
                 ? "Next: Cloudflare is checking the step 2 record now, and usually issues the certificate within about 10 minutes. Check with: {$verify}"
                 : "Next: add or fix the step 2 record so it matches the value shown, then run: {$verify}", $pad);
+            if ($state->httpValidationOption()) {
+                $this->line("Or, if you're troubleshooting the managed certificate: switch DNS (step 3), then run: {$verify} --method=http", $pad);
+            }
             return;
         }
         if ($state->candidate()) {

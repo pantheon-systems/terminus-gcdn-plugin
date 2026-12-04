@@ -39,12 +39,16 @@ class DnsCommand extends TerminusCommand implements SiteAwareInterface, RequestA
      *
      * @param string $site_env Site & environment in the format `site-name.env`
      *
+     * @option plain Plain text for copying: no tables or colors, one field per line
+     *
      * @usage <site>.<env> Shows DNS and verification records for all domains on <site>'s <env> environment.
+     * @usage <site>.<env> --plain Shows the records as plain lines, for copying.
      *
      * @throws \Pantheon\Terminus\Exceptions\TerminusException
      */
-    public function dns($site_env)
+    public function dns($site_env, $options = ['plain' => false])
     {
+        $this->setPlainOutput(!empty($options['plain']));
         $env = $this->getEnv($site_env);
         $site = $this->getSiteById($site_env);
         $siteEnv = $site->getName() . '.' . $env->getName();

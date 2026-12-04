@@ -32,6 +32,10 @@ class CustomCertCommand extends TerminusCommand implements SiteAwareInterface, R
 {
     use SiteAwareTrait;
     use RequestAwareTrait;
+    use DomainOutputTrait;
+
+    /** How many certificates gcdn:cert:list shows unless --limit or --all says otherwise. */
+    public const LIST_LIMIT = 10;
 
     /**
      * Shows the custom certificate allotment of a site's organization.
@@ -332,21 +336,34 @@ class CustomCertCommand extends TerminusCommand implements SiteAwareInterface, R
     }
 
     /**
-     * Lists the custom certificates of an environment.
+     * Lists the custom certificates of an environment, or of every environment of a site.
      *
      * Renewal shows how each certificate counts toward the limit: In use;
      * Replacing N (a renewal); Retiring (being replaced, still serving some
-     * domains); Retired (serves no domain, doesn't count until deleted); or
-     * Expired.
+     * domains); Installing (counts while it installs); or, not counted:
+     * Retired (serves no domain), Failed (an upload that reached no domain)
+     * and Expired.
+     *
+     * Give `<site>` alone to list every environment's certificates (one
+     * request per environment). Certificates are listed latest-expiring
+     * first, 10 at most unless `--limit` or `--all` says otherwise.
+     *
+     * Each certificate prints as its own table, so IDs and domains stay whole
+     * in a narrow terminal. `--format` (json, csv, ...) and `--fields` print
+     * the rows instead.
      *
      * @authorize
      *
      * @command gcdn:cert:list
      *
-     * @param string $site_env Site & environment in the format `site-name.env`
+     * @param string $site_env Site, or site & environment, in the format `site-name` or `site-name.env`
+     * @option limit Most certificates to list
+     * @option all List every certificate (ignores --limit)
+     * @option plain Plain text for copying: no tables or colors, one field per line
      *
      * @field-labels
      *     id: ID
+     *     environment: Environment
      *     hostnames: Domains
      *     serving: Serving
      *     state: Renewal
@@ -354,16 +371,38 @@ class CustomCertCommand extends TerminusCommand implements SiteAwareInterface, R
      *     expires: Expires
      * @return \Consolidation\OutputFormatters\StructuredData\RowsOfFields
      *
-     * @usage <site>.<env> Lists the environment's custom certificates.
+     * @usage <site>.<env> Lists the environment's custom certificates (10 at most).
+     * @usage <site> Lists the custom certificates of every environment of <site>.
+     * @usage <site> --all --format=csv > certs.csv Saves every certificate of <site> as CSV.
      * @usage <site>.<env> --format=json Machine-readable output.
+     * @usage <site>.<env> --plain One `Label: value` line per field, for copying.
      *
      * @throws \Pantheon\Terminus\Exceptions\TerminusException
      */
-    public function listCertificates($site_env)
+    public function listCertificates($site_env, $options = ['limit' => self::LIST_LIMIT, 'all' => false, 'plain' => false])
     {
-        [$site, $env, $label] = $this->target($site_env);
+        $this->setPlainOutput(!empty($options['plain']));
+        $limit = empty($options['all']) ? $this->listLimit($options['limit'] ?? self::LIST_LIMIT) : null;
+        $siteWide = strpos((string) $site_env, '.') === false;
+        if ($siteWide) {
+            $site = $this->getSiteById((string) $site_env);
+            $label = $site->getName();
+            $envIds = array_values(array_map('strval', $site->getEnvironments()->ids()));
+        } else {
+            [$site, $env, $label] = $this->target($site_env);
+            $envIds = [(string) $env->id];
+        }
         $api = new CustomCertApi($this->request());
-        $certs = CustomCertResponse::listBody($this->call($api->listCertificates($site->id, $env->id), $label));
+        $certs = [];
+        foreach ($envIds as $envId) {
+            $envLabel = $siteWide ? sprintf('%s.%s', $label, $envId) : $label;
+            foreach (CustomCertResponse::listBody($this->call($api->listCertificates($site->id, $envId), $envLabel)) as $cert) {
+                if (is_object($cert)) {
+                    $cert->environment = $envId;
+                    $certs[] = $cert;
+                }
+            }
+        }
 
         $allotment = $this->allotmentOrNull($api, $site->id);
         if ($allotment !== null) {
@@ -388,7 +427,96 @@ class CustomCertCommand extends TerminusCommand implements SiteAwareInterface, R
         if (empty($certs)) {
             $this->log()->notice('{site_env} has no custom certificates.', ['site_env' => $label]);
         }
-        return new RowsOfFields(CustomCertResponse::certificateRows($certs));
+        $rows = CustomCertResponse::certificateRows(CustomCertResponse::latestExpiringFirst($certs));
+        if ($limit !== null && count($rows) > $limit) {
+            $this->log()->notice(
+                'Showing {shown} of {total} certificates, latest-expiring first. Use --all to list every one, or --limit to show more.',
+                ['shown' => $limit, 'total' => count($rows)]
+            );
+            $rows = array_slice($rows, 0, $limit);
+        }
+        if ($this->tableOutputRequested() || $this->plainOutput) {
+            foreach ($rows as $n => $row) {
+                if ($n > 0) {
+                    $this->line('');
+                }
+                $this->writeCertificateTable($row, $siteWide);
+            }
+            return null;
+        }
+        return new RowsOfFields($rows);
+    }
+
+    /**
+     * --limit as a positive whole number.
+     *
+     * @throws \Pantheon\Terminus\Exceptions\TerminusException
+     */
+    private function listLimit($value): int
+    {
+        $text = trim((string) $value);
+        if (!ctype_digit($text) || (int) $text < 1) {
+            throw new TerminusException('--limit must be a whole number of 1 or more, or use --all.');
+        }
+        return (int) $text;
+    }
+
+    /**
+     * The default `--format=table` with no `--fields` or `--field`: the
+     * certificates print as tables of their own (writeCertificateTable). A
+     * one-row-per-certificate table wraps its IDs and domains down narrow
+     * columns, unreadable in an 80-column terminal.
+     */
+    private function tableOutputRequested(): bool
+    {
+        $input = $this->input();
+        if (!$input->hasOption('format') || (string) $input->getOption('format') !== 'table') {
+            return false;
+        }
+        foreach (['fields', 'field'] as $option) {
+            if ($input->hasOption($option) && !empty($input->getOption($option))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * One certificate: its ID across the top, colored by how it counts, then
+     * Renewal, Status, Expires, Serving and Domains (one domain per line).
+     *
+     * $withEnvironment adds an Environment row, for a site-wide list.
+     *
+     * @param array<string, string> $row A row of CustomCertResponse::certificateRows()
+     */
+    private function writeCertificateTable(array $row, bool $withEnvironment = false): void
+    {
+        $lines = fn(string $names) => $names === '' ? '-' : str_replace(', ', "\n", $names);
+        $fields = $withEnvironment ? [['Environment', $row['environment'], '']] : [];
+        $this->writeFieldTable('Certificate ' . $row['id'], $this->renewalColor($row['state']), array_merge($fields, [
+            ['Renewal', $row['state'], $this->renewalColor($row['state'])],
+            ['Status', $row['status'], $this->certStatusColor($row['status'])],
+            ['Expires', $row['expires'], ''],
+            ['Serving', $lines($row['serving']), ''],
+            ['Domains', $lines($row['hostnames']), ''],
+        ]));
+    }
+
+    /** Green in use, yellow while a renewal is in progress, red when it counts for nothing. */
+    private function renewalColor(string $state): string
+    {
+        if ($state === 'In use') {
+            return 'green';
+        }
+        return preg_match('/^(Retired|Failed|Expired)/', $state) ? 'red' : 'yellow';
+    }
+
+    private function certStatusColor(string $status): string
+    {
+        if ($status === 'Active') {
+            return 'green';
+        }
+        return in_array($status, ['Expired', 'Failed'], true) ? 'red' : 'yellow';
     }
 
     /**

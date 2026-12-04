@@ -252,11 +252,168 @@ final class CustomCertCommandTest extends CommandHarness
         $this->certList();
         $this->allotment(['used' => 3, 'remaining' => 0, 'records' => 4]);
         $rows = $cmd->listCertificates('my-site.live')->getArrayCopy();
-        $this->assertSame(['12', '13'], array_column($rows, 'id'));
-        $this->assertSame(['In use', 'Retired: serves no domain'], array_column($rows, 'state'));
+        // The same expiry: the higher ID first.
+        $this->assertSame(['13', '12'], array_column($rows, 'id'));
+        $this->assertSame(['Retired: serves no domain', 'In use'], array_column($rows, 'state'));
+        $this->assertSame(['live', 'live'], array_column($rows, 'environment'));
         $log = $this->logger->text();
         $this->assertStringContainsString('Custom certificates: 3 of 3 used by this site\'s organization (4 stored, up to 6).', $log);
         $this->assertStringContainsString('renewals of certificates in use still work', $log);
+    }
+
+    /** Runs gcdn:cert:list with the --format/--fields/--field options Terminus adds, as a terminal would. */
+    private function listAs(CustomCertCommand $cmd, array $args, array $options = ['plain' => false], string $target = 'my-site.live')
+    {
+        $cmd->setInput(new ArrayInput($args, new InputDefinition([
+            new InputOption('format', '', InputOption::VALUE_REQUIRED, '', 'table'),
+            new InputOption('fields', '', InputOption::VALUE_REQUIRED, '', ''),
+            new InputOption('field', '', InputOption::VALUE_REQUIRED, '', ''),
+        ])));
+        return $cmd->listCertificates($target, $options);
+    }
+
+    private function renewalList(): void
+    {
+        $this->on('GET', self::CERTS, $this->apiResult(200, self::obj([
+            ['id' => 5007082035347456, 'hostnames' => ['ccert-c.infulladhd.com', 'ccert-d.infulladhd.com'], 'serving_hostnames' => ['ccert-d.infulladhd.com'], 'status' => 'Uploaded', 'expires' => '2036-03-04T19:49:44Z', 'state' => 'retiring', 'retiring_for' => 6081178429030400, 'retiring_since' => '2026-12-04T21:04:22Z', 'inherits_from' => []],
+            ['id' => 6081178429030400, 'hostnames' => ['*.ccert-c.infulladhd.com', 'ccert-c.infulladhd.com'], 'serving_hostnames' => ['ccert-c.infulladhd.com'], 'status' => 'Uploaded', 'expires' => '2036-03-04T19:58:12Z', 'state' => 'inheriting', 'retiring_for' => null, 'inherits_from' => [5007082035347456]],
+        ])));
+        $this->allotment(['limit' => 1, 'used' => 1, 'remaining' => 0, 'records' => 2, 'ceiling' => 2]);
+    }
+
+    public function testListPrintsOneTablePerCertificateThatFitsAnEightyColumnTerminal(): void
+    {
+        putenv('COLUMNS=80');
+        $cmd = $this->command();
+        $this->renewalList();
+        $this->assertNull($this->listAs($cmd, []));
+        $out = $this->plain();
+        foreach (explode("\n", rtrim($out)) as $line) {
+            $this->assertLessThanOrEqual(80, mb_strlen($line), $line);
+        }
+        // IDs and domains whole, one domain per line.
+        $this->assertMatchesRegularExpression('/^│ Certificate 5007082035347456 +│$/mu', $out);
+        $this->assertMatchesRegularExpression('/^│ Renewal +│ Retiring: being replaced by 6081178429030400 since 2026-12-04 +│$/mu', $out);
+        $this->assertMatchesRegularExpression('/^│ Renewal +│ Replacing 5007082035347456 +│$/mu', $out);
+        $this->assertMatchesRegularExpression('/^│ Domains +│ \*\.ccert-c\.infulladhd\.com +│\n│ +│ ccert-c\.infulladhd\.com +│$/mu', $out);
+        $this->assertMatchesRegularExpression('/^│ Serving +│ ccert-d\.infulladhd\.com +│$/mu', $out);
+        $this->assertSame(2, substr_count($out, '┌'));
+    }
+
+    public function testListWrapsLongValuesAtTheirPartsInAVeryNarrowTerminal(): void
+    {
+        putenv('COLUMNS=40');
+        $cmd = $this->command();
+        $this->renewalList();
+        $this->listAs($cmd, []);
+        $out = $this->plain();
+        foreach (explode("\n", rtrim($out)) as $line) {
+            $this->assertLessThanOrEqual(40, mb_strlen($line), $line);
+        }
+        $this->assertStringContainsString('6081178429030400', $out);
+    }
+
+    public function testListFormatAndFieldsStillReturnRows(): void
+    {
+        $cmd = $this->command();
+        $this->renewalList();
+        $rows = $this->listAs($cmd, ['--format' => 'json'])->getArrayCopy();
+        $this->assertSame(['6081178429030400', '5007082035347456'], array_column($rows, 'id'));
+
+        $this->renewalList();
+        $this->assertCount(2, $this->listAs($cmd, ['--fields' => 'id,state'])->getArrayCopy());
+        $this->assertSame('', $this->plain());
+    }
+
+    public function testListPlainPrintsLabelValueLines(): void
+    {
+        $cmd = $this->command();
+        $this->renewalList();
+        $this->assertNull($this->listAs($cmd, [], ['plain' => true]));
+        $out = $this->plain();
+        $this->assertStringContainsString("Certificate 6081178429030400\nRenewal: Replacing 5007082035347456\nStatus: Active\nExpires: 2036-03-04\nServing: ccert-c.infulladhd.com\nDomains: *.ccert-c.infulladhd.com\nDomains: ccert-c.infulladhd.com\n", $out);
+        $this->assertStringNotContainsString('│', $out);
+    }
+
+    /** n certificates expiring a day apart (id 1 first), for the limit tests. */
+    private function manyCerts(int $n, string $envPattern = '#^sites/[^/]+/environments/live/custom-certs$#'): void
+    {
+        $certs = [];
+        for ($i = 1; $i <= $n; $i++) {
+            $certs[] = ['id' => $i, 'hostnames' => ["c{$i}.example.com"], 'serving_hostnames' => ["c{$i}.example.com"], 'status' => 'Uploaded', 'expires' => sprintf('2036-01-%02dT00:00:00Z', $i), 'state' => 'primary'];
+        }
+        $this->on('GET', $envPattern, $this->apiResult(200, self::obj($certs)));
+    }
+
+    public function testListShowsTenLatestExpiringByDefault(): void
+    {
+        $cmd = $this->command();
+        $this->manyCerts(12);
+        $this->allotment();
+        $rows = $this->listAs($cmd, ['--format' => 'json'], ['limit' => CustomCertCommand::LIST_LIMIT, 'all' => false, 'plain' => false])->getArrayCopy();
+        $this->assertSame(['12', '11', '10', '9', '8', '7', '6', '5', '4', '3'], array_column($rows, 'id'));
+        $this->assertStringContainsString('Showing 10 of 12 certificates, latest-expiring first. Use --all to list every one', $this->logger->text());
+    }
+
+    public function testListLimitAndAll(): void
+    {
+        $cmd = $this->command();
+        $this->manyCerts(12);
+        $this->allotment();
+        $this->assertCount(3, $this->listAs($cmd, ['--format' => 'json'], ['limit' => '3', 'all' => false, 'plain' => false])->getArrayCopy());
+        $this->assertCount(12, $this->listAs($cmd, ['--format' => 'json'], ['limit' => '3', 'all' => true, 'plain' => false])->getArrayCopy());
+    }
+
+    public function testListUnderTheLimitHasNoShowingNotice(): void
+    {
+        $cmd = $this->command();
+        $this->manyCerts(10);
+        $this->allotment();
+        $this->assertCount(10, $this->listAs($cmd, ['--format' => 'json'], ['limit' => 10, 'all' => false, 'plain' => false])->getArrayCopy());
+        $this->assertStringNotContainsString('Showing', $this->logger->text());
+    }
+
+    public function testListRefusesABadLimitBeforeAnyRequest(): void
+    {
+        $cmd = $this->command();
+        $this->expectExceptionMessage('--limit must be a whole number of 1 or more');
+        try {
+            $cmd->listCertificates('my-site.live', ['limit' => '0', 'all' => false, 'plain' => false]);
+        } finally {
+            $this->assertSame([], $this->calls);
+        }
+    }
+
+    public function testListWholeSiteReadsEveryEnvironment(): void
+    {
+        putenv('COLUMNS=80');
+        $this->environmentIds = ['dev', 'test', 'live', 'feature1'];
+        $cmd = $this->command();
+        foreach (['dev' => [], 'test' => [], 'feature1' => [
+            ['id' => 31, 'hostnames' => ['feature1.example.com'], 'serving_hostnames' => ['feature1.example.com'], 'status' => 'Uploaded', 'expires' => '2036-06-01T00:00:00Z', 'state' => 'primary'],
+        ]] as $env => $certs) {
+            $this->on('GET', "#^sites/[^/]+/environments/{$env}/custom-certs$#", $this->apiResult(200, self::obj($certs)));
+        }
+        $this->renewalList();
+        $this->assertNull($this->listAs($cmd, [], ['limit' => 10, 'all' => false, 'plain' => false], 'my-site'));
+        $out = $this->plain();
+
+        $paths = array_column(array_filter($this->calls, fn($call) => str_contains($call[1], '/custom-certs')), 1);
+        $this->assertSame(['dev', 'test', 'live', 'feature1'], array_map(fn($path) => explode('/', $path)[3], $paths));
+        // Latest-expiring first across environments, each with its environment.
+        $this->assertMatchesRegularExpression('/Certificate 31 .*\n.*\n│ Environment +│ feature1 +│$/mu', $out);
+        $this->assertMatchesRegularExpression('/^│ Environment +│ live +│$/mu', $out);
+        $this->assertLessThan(strpos($out, 'Certificate 6081178429030400'), strpos($out, 'Certificate 31'));
+        $this->assertSame(3, substr_count($out, '┌'));
+    }
+
+    public function testListOneEnvironmentHasNoEnvironmentRow(): void
+    {
+        $cmd = $this->command();
+        $this->renewalList();
+        $this->listAs($cmd, []);
+        $this->assertStringNotContainsString('Environment', $this->plain());
+        $this->assertCount(1, array_filter($this->calls, fn($call) => str_contains($call[1], '/custom-certs')));
     }
 
     public function testListStillWorksWhenAllotmentFails(): void

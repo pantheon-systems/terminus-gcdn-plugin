@@ -195,6 +195,7 @@ final class CustomCertResponse
             }
             $rows[] = [
                 'id' => (string) ($cert->id ?? ''),
+                'environment' => (string) ($cert->environment ?? ''),
                 'hostnames' => self::names($cert->hostnames ?? []),
                 'serving' => self::names($cert->serving_hostnames ?? []),
                 'state' => self::state($cert),
@@ -203,6 +204,26 @@ final class CustomCertResponse
             ];
         }
         return $rows;
+    }
+
+    /**
+     * Certificates sorted latest-expiring first, then by higher ID; ones without an expiry go last.
+     *
+     * @param array<int, object> $certs
+     *
+     * @return array<int, object>
+     */
+    public static function latestExpiringFirst(array $certs): array
+    {
+        $certs = array_values(array_filter($certs, 'is_object'));
+        usort($certs, function (object $a, object $b): int {
+            $byExpiry = strcmp((string) ($b->expires ?? ''), (string) ($a->expires ?? ''));
+            return $byExpiry !== 0 ? $byExpiry : strcmp(
+                str_pad((string) ($b->id ?? ''), 20, '0', STR_PAD_LEFT),
+                str_pad((string) ($a->id ?? ''), 20, '0', STR_PAD_LEFT)
+            );
+        });
+        return $certs;
     }
 
     /**
@@ -268,7 +289,9 @@ final class CustomCertResponse
             case 'expired':
                 return 'Expired';
             case 'pending':
-                return 'Not installed';
+                return 'Installing';
+            case 'failed':
+                return 'Failed: serves no domain';
             default:
                 return $state;
         }

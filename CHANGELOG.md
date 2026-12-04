@@ -20,6 +20,7 @@ From 1.0.0 the plugin follows semantic versioning: command names, options and ex
 - **`gcdn:verify` offers HTTP validation** while the certificate waits on its DNS record and ownership is confirmed: switch DNS to Pantheon, then run `gcdn:verify … --method=http`. Recommended only for troubleshooting a managed certificate; never offered for domains served through another Cloudflare account.
 - **`--plain`** on `gcdn:verify`, `gcdn:dns`, `gcdn:o2o` and `gcdn:challenge`: no tables or colors, one field per line, for copying records. The default output is unchanged.
 - **`gcdn:cert:*`: self-service custom certificates on Next-Gen GCDN** (EDRT-9974), for organizations with the custom certificate add-on: `allotment`, `csr`, `csr:list`, `upload`, `apply`, `list`, `remove` and `delete`. Pantheon generates and keeps the private key; the plugin refuses to send one. Errors are shown as the server sends them. Renewals at the limit, retired and expired certificates, and `--delete-retired` follow the server's renewal rules (EDRT-10008).
+  `gcdn:cert:list` prints each certificate as its own table (ID on top, one domain per line), so IDs and domains stay whole in an 80-column terminal. `--plain` prints `Label: value` lines; `--format` and `--fields` print rows (with an `environment` field). It lists 10 certificates, latest-expiring first, unless `--limit` or `--all` says otherwise. Given `<site>` alone, it lists every environment's certificates (one request per environment); every other `gcdn:cert` command still takes `<site>.<env>`.
 
 ### Fixed
 

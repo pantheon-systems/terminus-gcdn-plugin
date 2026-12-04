@@ -7,8 +7,8 @@ use Pantheon\TerminusGCDN\CloudflareIps;
 use Symfony\Component\Console\Terminal;
 
 /**
- * Output helpers shared by gcdn:verify, gcdn:dns, gcdn:o2o and
- * gcdn:challenge.
+ * Output helpers shared by gcdn:verify, gcdn:dns, gcdn:o2o, gcdn:challenge
+ * and gcdn:cert:list.
  *
  * Colors are only written when the output is decorated, so `--no-ansi` and
  * piped output stay plain (P16). Raw ANSI codes bypass Symfony's formatter,
@@ -528,6 +528,68 @@ trait DomainOutputTrait
             $previous = $line['kind'];
         }
         $this->output()->writeln($rule('└', '┘', $previous, null));
+    }
+
+    /**
+     * A lined table for one record: $title across the top in $color, then a
+     * Label / Value row per field. $fields are [label, value, color]; a value's
+     * own line breaks become lines of the cell (one domain per line).
+     *
+     * The table is as wide as its longest value, up to the terminal. Values
+     * wrap at spaces, dots, colons, commas and hyphens only when the terminal
+     * is too narrow, so an ID or a domain stays whole and copies in one piece.
+     * With --plain, each field is a `Label: value` line instead.
+     */
+    protected function writeFieldTable(string $title, string $color, array $fields, string $pad = ''): void
+    {
+        if ($this->plainOutput) {
+            $this->line($title, $pad);
+            foreach ($fields as [$label, $value]) {
+                foreach (explode("\n", (string) $value) as $part) {
+                    $this->line("{$label}: {$part}", $pad);
+                }
+            }
+            return;
+        }
+
+        $labelWidth = 0;
+        $valueWidth = 0;
+        foreach ($fields as [$label, $value]) {
+            $labelWidth = max($labelWidth, strlen($label));
+            foreach (explode("\n", (string) $value) as $part) {
+                $valueWidth = max($valueWidth, strlen($part));
+            }
+        }
+        // Inside the borders: two columns, their padding, and the " │ " between them.
+        $available = max(10, $this->tableWidth() - strlen($pad) - 4);
+        $valueWidth = max($valueWidth, strlen($title) - $labelWidth - 3);
+        $valueWidth = max(10, min($valueWidth, $available - $labelWidth - 3));
+        $total = $labelWidth + $valueWidth + 3;
+
+        $rule = function (string $left, string $right, string $joint) use ($labelWidth, $valueWidth, $pad): string {
+            return $pad . $left . str_repeat('─', $labelWidth + 2) . $joint . str_repeat('─', $valueWidth + 2) . $right;
+        };
+        $cell = function (string $text, int $width, string ...$styles): string {
+            return ($text !== '' && $styles !== [] ? $this->paint($text, ...$styles) : $text)
+                . str_repeat(' ', max(0, $width - strlen($text)));
+        };
+
+        $this->output()->writeln($pad . '┌' . str_repeat('─', $total + 2) . '┐');
+        foreach ($this->wrapText($title, $total) as $part) {
+            $this->output()->writeln($pad . '│ ' . $cell($part, $total, ...array_filter([$color, 'bold'])) . ' │');
+        }
+        $joint = '┬';
+        foreach ($fields as [$label, $value, $valueColor]) {
+            $this->output()->writeln($rule('├', '┤', $joint));
+            $joint = '┼';
+            foreach ($this->wrapText((string) $value, $valueWidth) as $n => $part) {
+                $this->output()->writeln(
+                    $pad . '│ ' . $cell($n === 0 ? $label : '', $labelWidth, 'bold')
+                    . ' │ ' . $cell($part, $valueWidth, ...array_filter([$valueColor])) . ' │'
+                );
+            }
+        }
+        $this->output()->writeln($rule('└', '┘', '┴'));
     }
 
     /**

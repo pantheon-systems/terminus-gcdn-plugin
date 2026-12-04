@@ -145,6 +145,19 @@ final class CustomCertResponseTest extends TestCase
         $this->assertSame('a [31mb c', $message);
     }
 
+
+    public function testLatestExpiringFirst(): void
+    {
+        $sorted = CustomCertResponse::latestExpiringFirst([
+            self::obj(['id' => 1, 'expires' => '2027-03-01T00:00:00Z']),
+            self::obj(['id' => 2]),
+            self::obj(['id' => 9, 'expires' => '2027-06-01T00:00:00Z']),
+            self::obj(['id' => 10, 'expires' => '2027-06-01T00:00:00Z']),
+            'not a certificate',
+        ]);
+        // Later expiry first; the same expiry: the higher ID (compared as numbers, so 10 before 9); no expiry last.
+        $this->assertSame([10, 9, 1, 2], array_map(fn($cert) => $cert->id, $sorted));
+    }
     public function testCertificateRows(): void
     {
         $now = new \DateTimeImmutable('2026-12-04T00:00:00Z');
@@ -153,17 +166,19 @@ final class CustomCertResponseTest extends TestCase
             self::obj(['id' => 2, 'hostnames' => ['example.com'], 'serving_hostnames' => ['example.com'], 'status' => 'Uploaded', 'expires' => '2026-12-20T00:00:00Z', 'state' => 'inheriting', 'inherits_from' => [1]]),
             self::obj(['id' => 3, 'hostnames' => ['old.example.com'], 'serving_hostnames' => [], 'status' => 'Uploaded', 'expires' => '2026-11-01T00:00:00Z', 'state' => 'expired']),
             self::obj(['id' => 4, 'hostnames' => ['shop.example.com'], 'serving_hostnames' => [], 'status' => 'Uploaded', 'expires' => '2027-06-01T00:00:00Z', 'state' => 'retired']),
-            self::obj(['id' => 5, 'hostnames' => ['a.example.com'], 'status' => 'UploadFailed', 'expires' => '2027-06-01T00:00:00Z', 'state' => 'pending']),
+            self::obj(['id' => 5, 'hostnames' => ['a.example.com'], 'status' => 'UploadFailed', 'expires' => '2027-06-01T00:00:00Z', 'state' => 'failed']),
+            self::obj(['id' => 6, 'hostnames' => ['b.example.com'], 'status' => 'UploadPending', 'expires' => '2027-06-01T00:00:00Z', 'state' => 'pending']),
         ], $now);
 
-        $this->assertSame(['id', 'hostnames', 'serving', 'state', 'status', 'expires'], array_keys($rows[0]));
+        $this->assertSame(['id', 'environment', 'hostnames', 'serving', 'state', 'status', 'expires'], array_keys($rows[0]));
         $this->assertSame('Retiring: being replaced by 2 since 2026-12-03', $rows[0]['state']);
         $this->assertSame('Active', $rows[0]['status']);
         $this->assertSame('www.example.com', $rows[0]['serving']);
         $this->assertSame(['Replacing 1', 'Expiring soon'], [$rows[1]['state'], $rows[1]['status']]);
         $this->assertSame(['Expired', 'Expired'], [$rows[2]['state'], $rows[2]['status']]);
         $this->assertSame('Retired: serves no domain', $rows[3]['state']);
-        $this->assertSame(['Not installed', 'Failed'], [$rows[4]['state'], $rows[4]['status']]);
+        $this->assertSame(['Failed: serves no domain', 'Failed'], [$rows[4]['state'], $rows[4]['status']]);
+        $this->assertSame(['Installing', 'Installing'], [$rows[5]['state'], $rows[5]['status']]);
         $this->assertSame('2027-03-01', $rows[0]['expires']);
     }
 

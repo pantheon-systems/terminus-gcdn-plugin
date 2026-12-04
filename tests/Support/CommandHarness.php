@@ -46,6 +46,9 @@ abstract class CommandHarness extends TestCase
     protected BufferedOutput $out;
     protected ArrayLogger $logger;
 
+    /** The site's environment IDs, as Environments::ids() returns them (dev/test/live first). */
+    protected array $environmentIds = ['dev', 'test', 'live'];
+
     protected function apiResult(int $status, $data): RequestOperationResult
     {
         return new RequestOperationResult([
@@ -104,6 +107,7 @@ abstract class CommandHarness extends TestCase
         $env->method('getName')->willReturn('live');
 
         $envs = $this->createMock(Environments::class);
+        $envs->method('ids')->willReturnCallback(fn() => $this->environmentIds);
         $envs->method('get')->willReturnCallback(function ($id) use ($env) {
             if ($id !== 'live') {
                 throw new TerminusNotFoundException("Could not find an environment identified by {$id}.");

@@ -263,7 +263,7 @@ class VerifyCommand extends TerminusCommand implements SiteAwareInterface, Reque
         $currentMethod = $state->verifyMethod();
         $body = (object) [];
         if ($apiMethod !== null && $apiMethod !== $currentMethod) {
-            if ($apiMethod === 'http' && ($state->candidate() || $state->ready())) {
+            if ($apiMethod === 'http' && ($state->candidate() || $state->ready() || $state->routedThroughCloudflare())) {
                 // P15: the customer's Cloudflare proxy intercepts HTTP validation.
                 $this->line($this->paint(
                     'HTTP validation can\'t pass while this domain is served through Cloudflare; keeping DNS validation.',

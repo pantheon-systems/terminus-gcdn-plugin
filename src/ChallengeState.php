@@ -167,6 +167,26 @@ final class ChallengeState
         return $this->flag('cloudflare_routed_o2o_candidate') && !$this->active() && !$this->ownershipDoneCertPending();
     }
 
+    /**
+     * Served through another Cloudflare account (O2O): that proxy intercepts
+     * HTTP validation, at any stage. candidate() is narrower: it's false once
+     * ownership is confirmed.
+     */
+    public function routedThroughCloudflare(): bool
+    {
+        return $this->flag('cloudflare_routed_o2o_candidate');
+    }
+
+    /**
+     * Ownership is confirmed and the certificate waits on its DNS record, so
+     * switching DNS to Pantheon and validating over HTTP would also work. For
+     * troubleshooting the managed certificate; never offered for O2O.
+     */
+    public function httpValidationOption(): bool
+    {
+        return $this->ownershipDoneCertPending() && $this->verifyMethod() === 'txt' && !$this->routedThroughCloudflare();
+    }
+
     public function zoneHold(): bool
     {
         return $this->flag('zone_hold_detected');

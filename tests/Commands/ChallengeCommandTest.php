@@ -84,6 +84,15 @@ final class ChallengeCommandTest extends CommandHarness
         $this->assertStringContainsString('skipped (active)', $this->plain());
     }
 
+    public function testHttpSkippedForO2oOnceOwnershipIsConfirmed(): void
+    {
+        $domain = $this->domain(F::PENDING_CERT);
+        $domain->challenges->cloudflare_routed_o2o_candidate = true;
+        $this->challenge('cert.example.com', ['method' => 'http'], $domain);
+        $this->assertSame([], $this->writes());
+        $this->assertStringContainsString('served through Cloudflare', $this->plain());
+    }
+
     public function testSameMethodIsSkipped(): void
     {
         $this->challenge('pending.example.com', ['method' => 'dns'], $this->domain(F::PENDING));

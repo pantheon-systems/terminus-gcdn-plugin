@@ -889,4 +889,62 @@ final class VerifyCommandTest extends CommandHarness
         $this->assertRow($out, 'Issue: Ownership record', 'The TXT record isn\'t available yet.');
         $this->assertRow($out, 'Try again shortly.');
     }
+
+    /** EDRT-9974: ownership confirmed, certificate waiting on its DNS record: HTTP validation is offered. */
+    public function testHttpValidationOptionWhileTheCertificateWaitsOnDns(): void
+    {
+        $domain = $this->domain(F::PENDING_CERT);
+        $this->verify($domain->id, [$domain], ['no-recheck' => true]);
+        $out = $this->plain();
+        $this->assertRow($out, 'Option: HTTP validation', 'Since the hostname status is active, you may switch DNS to Pantheon');
+        $this->assertStringContainsString('We only recommend this if you are troubleshooting', $out);
+        $this->assertStringContainsString('may fail to resolve for several minutes', $out);
+        $this->assertStringContainsString('terminus gcdn:verify my-site.live cert.example.com --method=http', $out);
+        $this->assertStringContainsString('3. Switch traffic to Pantheon: not yet: after step 2, or now with HTTP validation (see step 2)', $out);
+        $this->assertStringContainsString("Or, if you're troubleshooting the managed certificate: switch DNS (step 3), then run: terminus gcdn:verify my-site.live cert.example.com --method=http", $out);
+    }
+
+    public function testHttpValidationOptionWithCertTxtToo(): void
+    {
+        $domain = $this->domain(F::PENDING_CERT);
+        $this->verify($domain->id, [$domain], ['no-recheck' => true, 'cert-txt' => true]);
+        $this->assertStringContainsString('Option: HTTP validation', $this->plain());
+    }
+
+    public static function noHttpOption(): array
+    {
+        return [
+            'served through another Cloudflare account' => [F::PENDING_CERT, fn($d) => $d->challenges->cloudflare_routed_o2o_candidate = true],
+            'already validating over HTTP' => [F::PENDING_CERT, fn($d) => $d->verify_method = 'http'],
+            'ownership not confirmed' => [F::PENDING, null],
+            'active' => [F::ACTIVE, null],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('noHttpOption')]
+    public function testNoHttpValidationOption(string $fixture, ?callable $change): void
+    {
+        $domain = $this->domain($fixture);
+        if ($change !== null) {
+            $change($domain);
+        }
+        $this->verify($domain->id, [$domain], ['no-recheck' => true]);
+        $out = $this->plain();
+        $this->assertStringNotContainsString('Option: HTTP validation', $out);
+        $this->assertStringNotContainsString('--method=http', $out);
+    }
+
+    /** candidate() is false once ownership is confirmed; HTTP must still be refused for O2O. */
+    public function testMethodHttpRefusedForO2oOnceOwnershipIsConfirmed(): void
+    {
+        $domain = $this->domain(F::PENDING_CERT);
+        $domain->challenges->cloudflare_routed_o2o_candidate = true;
+        $this->verify($domain->id, [$domain], ['method' => 'http', 'recheck' => true]);
+        foreach ($this->writes() as [$method, , $options]) {
+            if ($method === 'PATCH') {
+                $this->assertArrayNotHasKey('verify_method', (array) ($options['form_params'] ?? []));
+            }
+        }
+        $this->assertStringContainsString('HTTP validation can\'t pass while this domain is served through Cloudflare', $this->plain());
+    }
 }

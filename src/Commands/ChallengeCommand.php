@@ -271,7 +271,7 @@ class ChallengeCommand extends TerminusCommand implements SiteAwareInterface, Re
             $reason = $state->zoneHold() ? 'zone_hold' : 'action_required';
         } elseif ($state->ready()) {
             $reason = 'ready';
-        } elseif ($requestedApiMethod === 'http' && $state->candidate()) {
+        } elseif ($requestedApiMethod === 'http' && $state->routedThroughCloudflare()) {
             $reason = 'candidate_http';
         } elseif ($state->verifyMethod() === $requestedApiMethod) {
             $reason = 'same_method';
@@ -332,7 +332,7 @@ class ChallengeCommand extends TerminusCommand implements SiteAwareInterface, Re
                 'Domain ownership verification must be completed before HTTP-01 challenges can succeed.',
                 'yellow'
             ));
-            if ($state->candidate()) {
+            if ($state->routedThroughCloudflare()) {
                 $this->line($this->paint(
                     'This domain is served through Cloudflare today, which intercepts HTTP validation. Use DNS, and see "terminus gcdn:o2o".',
                     'yellow'

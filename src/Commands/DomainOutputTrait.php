@@ -124,7 +124,7 @@ trait DomainOutputTrait
     {
         $this->writeOwnershipStep($state, $found, $pad);
         $this->line('');
-        $this->writeCertificateStep($state, $found, $certTxt, $pad);
+        $this->writeCertificateStep($state, $found, $certTxt, $pad, $siteEnv);
         $this->line('');
         $this->writeTrafficStep($state, $pad, $siteEnv, $o2o);
     }
@@ -187,12 +187,12 @@ trait DomainOutputTrait
         return 'Make sure the TXT record above is in DNS with the value shown, then run gcdn:verify.';
     }
 
-    private function writeCertificateStep(ChallengeState $state, array $found, bool $certTxt, string $pad): void
+    private function writeCertificateStep(ChallengeState $state, array $found, bool $certTxt, string $pad, ?string $siteEnv = null): void
     {
         $done = $state->active() || $state->ready();
         if ($certTxt && !$done) {
             [$status, $color, $rows] = $this->certTxtStep($state, $found);
-            $this->writeStepTable("2. Certificate (TXT record): {$status}", $color, array_merge($rows, $this->certErrorNotices($state, true)), $pad);
+            $this->writeStepTable("2. Certificate (TXT record): {$status}", $color, array_merge($rows, $this->certErrorNotices($state, true), $this->httpOptionNotices($state, $siteEnv)), $pad);
             return;
         }
 
@@ -246,7 +246,31 @@ trait DomainOutputTrait
         [$status, $color] = $matches ? ['in DNS, waiting for Cloudflare to issue the certificate', 'yellow'] : [$notDone, 'red'];
         $this->writeStepTable("2. Certificate (DCV CNAME): {$status}", $color, array_merge([
             ["CNAME\n(DNS only)", $dcv['name'], "{$dcv['value']}.", $action],
-        ], $this->certErrorNotices($state, false)), $pad);
+        ], $this->certErrorNotices($state, false), $this->httpOptionNotices($state, $siteEnv)), $pad);
+    }
+
+    /**
+     * The HTTP validation option while the certificate waits on its DNS
+     * record (ChallengeState::httpValidationOption()).
+     */
+    private function httpOptionNotices(ChallengeState $state, ?string $siteEnv): array
+    {
+        if (!$state->httpValidationOption()) {
+            return [];
+        }
+        return [$this->notice(
+            'Option: HTTP validation',
+            'Since the hostname status is active, you may switch DNS to Pantheon (step 3) and validate over HTTP '
+            . 'instead of adding this record. NOTE: We only recommend this if you are troubleshooting activating '
+            . 'your hostname\'s managed certificate. The domain may fail to resolve for several minutes until the '
+            . 'certificate is issued.',
+            'yellow',
+            sprintf(
+                'Switch DNS (step 3), then run: terminus gcdn:verify %s %s --method=http',
+                $siteEnv ?? '<site>.<env>',
+                $state->hostname()
+            )
+        )];
     }
 
     /** Cloudflare's certificate errors, word for word, while step 2 isn't done. */
@@ -270,6 +294,9 @@ trait DomainOutputTrait
             [$status, $color] = ['not done: switch whenever you\'re ready', 'red'];
         } else {
             [$status, $color] = [$state->ownershipDoneCertPending() ? 'not yet: after step 2' : 'not yet: after steps 1 and 2', 'red'];
+            if ($state->httpValidationOption()) {
+                $status .= ', or now with HTTP validation (see step 2)';
+            }
         }
         $this->writeTrafficRecords($state, $pad, "3. Switch traffic to Pantheon: {$status}", $color, $open, $siteEnv, $o2o);
     }
@@ -505,6 +532,9 @@ trait DomainOutputTrait
             $this->line($rechecked
                 ? "Next: Cloudflare is checking the step 2 record now, and usually issues the certificate within about 10 minutes. Check with: {$verify}"
                 : "Next: add or fix the step 2 record so it matches the value shown, then run: {$verify}", $pad);
+            if ($state->httpValidationOption()) {
+                $this->line("Or, if you're troubleshooting the managed certificate: switch DNS (step 3), then run: {$verify} --method=http", $pad);
+            }
             return;
         }
         if ($state->candidate()) {

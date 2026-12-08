@@ -79,6 +79,14 @@ The TXT value changes with every certificate order, so add it as shown that day.
 
 Once the domain is ready or active, point it to Pantheon with one of the two options in the step 3 table (`gcdn:verify` or `gcdn:dns`): option 1, the CNAME, or option 2, the A and AAAA records. "In DNS now" shows what DNS returns today. For a domain proxied by Cloudflare, those are Cloudflare's own addresses, not your records, and the status says "behind Cloudflare". In your own Cloudflare account, use option 1 set to Proxied: delete the A and AAAA records for the name first, since Cloudflare won't add a CNAME next to them.
 
+### Plain output for copying
+
+`gcdn:verify`, `gcdn:dns`, `gcdn:o2o` and `gcdn:challenge` take `--plain`: no tables or colors, and each record prints as `Type:`, `Name:`, `Value:` and `Action:` lines that never wrap. Double-click a name or value to select just that value. Without `--plain`, the output is the usual tables.
+
+```
+terminus gcdn:verify <site>.<env> <domain> --plain
+```
+
 ### Exit codes
 
 `gcdn:verify`, `gcdn:dns` and `gcdn:o2o` exit `0` when every domain they report on is active or ready, and `1` when one isn't ready yet, needs action, isn't found, or its status is unavailable. `gcdn:challenge` exits `1` when a toggle fails. Scripts can rely on this since 0.5.0.
@@ -168,6 +176,32 @@ terminus gcdn:ua-bypass:remove <site>.<env> <domain> "<user-agent>"
 
 - Saved changes may take a few minutes to take effect.
 
+## Custom certificates
+
+If your organization has the custom certificate add-on, you can put your own certificate on your GCDN custom domains. Pantheon generates the private key with the CSR and keeps it; you never upload a key.
+
+```
+terminus gcdn:cert:allotment <site>.<env>
+terminus gcdn:cert:csr <site>.<env> <domain>... [--file=<path>]
+terminus gcdn:cert:csr:list <site>.<env> [--pem]
+terminus gcdn:cert:upload <site>.<env> <certificate> [--chain=<file>] [--contact-email=<email>] [--delete-retired]
+terminus gcdn:cert:list <site>.<env>
+terminus gcdn:cert:apply <site>.<env> <cert-id> <domain>
+terminus gcdn:cert:remove <site>.<env> <cert-id> <domain>
+terminus gcdn:cert:delete <site>.<env> <cert-id>
+```
+
+1. **Generate a CSR** with `gcdn:cert:csr`, naming the domains. A wildcard (`*.example.com`) covers one level. The first domain becomes the common name; the CSR's organization and location are Pantheon's, and your CA uses its own validated details. The key is ECDSA P-256.
+2. **Have your CA sign it.**
+3. **Upload the certificate** with `gcdn:cert:upload`. Pantheon matches it to its CSR, installs it on its domains, and on the environment's other custom domains a wildcard in it covers (except domains that use another custom certificate: replace theirs with `gcdn:cert:apply`). The certificate may be a full chain.
+4. **Check it** with `gcdn:cert:list`.
+
+- **Renewing:** upload the new certificate (from a new CSR, or the same one) while the old one is installed. It takes over the domains with no gap. A renewal works even when your organization has no free slot: a certificate and its renewal count once until the old one no longer serves any domain. Then delete the old one with `gcdn:cert:delete`.
+- **Limits:** `gcdn:cert:allotment` shows your organization's limit and usage. Certificates that serve no domain, and expired ones, don't count toward the limit, but every stored certificate counts toward a ceiling of twice the limit. At the ceiling, `--delete-retired` lets the upload delete this site's certificates that serve no domain, for automation that can't stop at a prompt.
+- **Reverting:** `gcdn:cert:remove` (one domain) and `gcdn:cert:delete` (the whole certificate) switch domains to Pantheon's managed certificate. Your certificate keeps serving until the managed one is issued, usually within minutes. To replace a compromised certificate, upload the replacement first, then delete the old one.
+- `remove` and `delete` ask for confirmation; `-y` skips it. `delete` lists the domains that will switch.
+- These commands need a site role of Team Member or higher.
+
 ## Updating the plugin
 
 Check for and install the latest version:
@@ -176,7 +210,7 @@ Check for and install the latest version:
 terminus gcdn:update
 ```
 
-This checks the latest release on GitHub, updates the plugin, and confirms the installed version. When Terminus can't update it in place (a new minor version, such as 0.5 to 0.6), it reinstalls the plugin. A plugin installed from a local checkout is left alone.
+This checks the latest release on GitHub, updates the plugin, and confirms the installed version. When Terminus can't update it in place (from 0.x to 1.0, or later to a new major version), it reinstalls the plugin. A plugin installed from a local checkout is left alone. From 1.0.0 on, `terminus self:plugin:update` also reaches every 1.x release.
 
 From 0.4.0 or earlier, reinstall once instead, because those versions' `gcdn:update` can't move to a new minor version:
 

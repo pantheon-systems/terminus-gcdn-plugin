@@ -24,7 +24,7 @@ class UpdatePluginCommand extends TerminusCommand
 {
     use DomainOutputTrait;
 
-    const VERSION = '0.5.1';
+    const VERSION = '1.0.0';
     const GITHUB_REPO = 'pantheon-systems/terminus-gcdn-plugin';
     const COMPOSER_PACKAGE = 'pantheon-systems/terminus-gcdn-plugin';
 

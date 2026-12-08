@@ -889,4 +889,95 @@ final class VerifyCommandTest extends CommandHarness
         $this->assertRow($out, 'Issue: Ownership record', 'The TXT record isn\'t available yet.');
         $this->assertRow($out, 'Try again shortly.');
     }
+
+    /** EDRT-9974: ownership confirmed, certificate waiting on its DNS record: HTTP validation is offered. */
+    public function testHttpValidationOptionWhileTheCertificateWaitsOnDns(): void
+    {
+        $domain = $this->domain(F::PENDING_CERT);
+        $this->verify($domain->id, [$domain], ['no-recheck' => true]);
+        $out = $this->plain();
+        $this->assertRow($out, 'Option: HTTP validation', 'Since the hostname status is active, you may switch DNS to Pantheon');
+        $this->assertStringContainsString('We only recommend this if you are troubleshooting', $out);
+        $this->assertStringContainsString('may fail to resolve for several minutes', $out);
+        $this->assertStringContainsString('terminus gcdn:verify my-site.live cert.example.com --method=http', $out);
+        $this->assertStringContainsString('3. Switch traffic to Pantheon: not yet: after step 2, or now with HTTP validation (see step 2)', $out);
+        $this->assertStringContainsString("Or, if you're troubleshooting the managed certificate: switch DNS (step 3), then run: terminus gcdn:verify my-site.live cert.example.com --method=http", $out);
+    }
+
+    public function testHttpValidationOptionWithCertTxtToo(): void
+    {
+        $domain = $this->domain(F::PENDING_CERT);
+        $this->verify($domain->id, [$domain], ['no-recheck' => true, 'cert-txt' => true]);
+        $this->assertStringContainsString('Option: HTTP validation', $this->plain());
+    }
+
+    public static function noHttpOption(): array
+    {
+        return [
+            'served through another Cloudflare account' => [F::PENDING_CERT, fn($d) => $d->challenges->cloudflare_routed_o2o_candidate = true],
+            'already validating over HTTP' => [F::PENDING_CERT, fn($d) => $d->verify_method = 'http'],
+            'ownership not confirmed' => [F::PENDING, null],
+            'active' => [F::ACTIVE, null],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('noHttpOption')]
+    public function testNoHttpValidationOption(string $fixture, ?callable $change): void
+    {
+        $domain = $this->domain($fixture);
+        if ($change !== null) {
+            $change($domain);
+        }
+        $this->verify($domain->id, [$domain], ['no-recheck' => true]);
+        $out = $this->plain();
+        $this->assertStringNotContainsString('Option: HTTP validation', $out);
+        $this->assertStringNotContainsString('--method=http', $out);
+    }
+
+    /** candidate() is false once ownership is confirmed; HTTP must still be refused for O2O. */
+    public function testMethodHttpRefusedForO2oOnceOwnershipIsConfirmed(): void
+    {
+        $domain = $this->domain(F::PENDING_CERT);
+        $domain->challenges->cloudflare_routed_o2o_candidate = true;
+        $this->verify($domain->id, [$domain], ['method' => 'http', 'recheck' => true]);
+        foreach ($this->writes() as [$method, , $options]) {
+            if ($method === 'PATCH') {
+                $this->assertArrayNotHasKey('verify_method', (array) ($options['form_params'] ?? []));
+            }
+        }
+        $this->assertStringContainsString('HTTP validation can\'t pass while this domain is served through Cloudflare', $this->plain());
+    }
+
+    /** --plain: no tables or colors, one field per line, nothing wrapped even on a narrow terminal. */
+    public function testPlainOutput(): void
+    {
+        putenv('COLUMNS=40');
+        $this->cmd = new TestVerifyCommand();
+        $this->wire($this->cmd);
+        $decorated = new BufferedOutput(BufferedOutput::VERBOSITY_NORMAL, true);
+        $this->cmd->setOutput($decorated);
+        $domain = $this->domain(F::PENDING_CERT);
+        $this->domainsList($domain);
+        $this->on('PATCH', self::PATCH_PATH, $this->apiResult(200, 'ok'));
+        $this->on('POST', self::VERIFY_PATH, $this->apiResult(200, (object) []));
+        $this->cmd->verify('my-site.live', 'cert.example.com', ['method' => null, 'no-recheck' => true, 'plain' => true]);
+        $out = $decorated->fetch();
+
+        $this->assertStringNotContainsString("\033[", $out, 'no colors');
+        foreach (['│', '┌', '└', '─'] as $border) {
+            $this->assertStringNotContainsString($border, $out, 'no table borders');
+        }
+        $this->assertStringContainsString("2. Certificate (DCV CNAME): not done: Cloudflare issues the certificate once this record is in place\n", $out);
+        $this->assertStringContainsString("Type: CNAME (DNS only)\nName: _acme-challenge.cert.example.com\nValue: cert.example.com.dc5ecddca9c0e249.dcv.cloudflare.com.\nAction: ", $out);
+        $this->assertStringContainsString('Option: HTTP validation: Since the hostname status is active', $out);
+        $this->assertStringContainsString("What can be done: Switch DNS (step 3), then run: terminus gcdn:verify my-site.live cert.example.com --method=http\n", $out);
+    }
+
+    public function testDefaultOutputStillUsesTables(): void
+    {
+        $this->verifyFixture(F::PENDING_CERT, true, ['no-recheck' => true]);
+        $out = $this->plain();
+        $this->assertStringContainsString('│', $out);
+        $this->assertStringNotContainsString('Name: _acme-challenge.cert.example.com', $out);
+    }
 }

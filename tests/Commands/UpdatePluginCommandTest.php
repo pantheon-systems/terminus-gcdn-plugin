@@ -98,23 +98,23 @@ final class UpdatePluginCommandTest extends TestCase
         $this->assertStringContainsString('is up to date (v' . UpdatePluginCommand::VERSION . ')', $this->plain());
     }
 
-    /** 0.5.1 isn't offered an older or equal release, and is offered a newer one. */
+    /** 1.0.0 isn't offered an older or equal release, and is offered a newer one. */
     public function testOnlyANewerReleaseIsOffered(): void
     {
-        $this->assertSame('0.5.1', UpdatePluginCommand::VERSION);
+        $this->assertSame('1.0.0', UpdatePluginCommand::VERSION);
 
-        foreach (['0.4.0', '0.5.0', '0.5.1', 'v0.5.1', '0.5.1-beta.1'] as $tag) {
+        foreach (['0.5.1', '0.6.0', '1.0.0', 'v1.0.0', '1.0.0-beta.1'] as $tag) {
             $cmd = $this->command([self::RELEASES => self::release($tag)]);
             $cmd->update();
             $this->assertSame([], $cmd->ran, $tag);
         }
 
-        $cmd = $this->command([self::RELEASES => self::release('0.5.2')], [], ['0.5.2']);
+        $cmd = $this->command([self::RELEASES => self::release('1.0.1')], [], ['1.0.1']);
         $cmd->update();
         $this->assertSame([self::UPDATE], $cmd->ran);
     }
 
-    /** Within the recorded constraint (0.5.1 to 0.5.2), self:plugin:update is enough. */
+    /** Within the recorded constraint (^1.0.0 reaches every 1.x), self:plugin:update is enough. */
     public function testNewerReleaseRunsSelfPluginUpdate(): void
     {
         $cmd = $this->command([self::RELEASES => self::release('99.0.0')], [], ['99.0.0']);
@@ -126,21 +126,22 @@ final class UpdatePluginCommandTest extends TestCase
     /**
      * G2 (0.4.0 to 0.5.0, 2026-11-03): self:plugin:update exited 0 and changed
      * nothing, and gcdn:update said "Updated". Now it confirms the version,
-     * reinstalls, and reports the version that's actually installed.
+     * reinstalls, and reports the version that's actually installed. From 1.0.0
+     * the recorded constraint (^1.0.0) holds back only a new major version.
      */
     public function testG2AnUpdateThatDoesntTakeReinstalls(): void
     {
-        $cmd = $this->command([self::RELEASES => self::release('0.6.0')], [], [UpdatePluginCommand::VERSION, '0.6.0']);
+        $cmd = $this->command([self::RELEASES => self::release('2.0.0')], [], [UpdatePluginCommand::VERSION, '2.0.0']);
         $this->assertSame(0, $cmd->update());
         $this->assertSame([self::UPDATE, self::UNINSTALL, self::INSTALL], $cmd->ran);
-        $this->assertStringContainsString('Updated to v0.6.0.', $this->plain());
-        $this->assertStringContainsString('notice: Reinstalling terminus-gcdn-plugin to reach v0.6.0...', $this->logger->text());
+        $this->assertStringContainsString('Updated to v2.0.0.', $this->plain());
+        $this->assertStringContainsString('notice: Reinstalling terminus-gcdn-plugin to reach v2.0.0...', $this->logger->text());
     }
 
     /** A failed self:plugin:update (exit 1, as when the constraint changed) also goes on to reinstall. */
     public function testAFailedSelfPluginUpdateStillReinstalls(): void
     {
-        $cmd = $this->command([self::RELEASES => self::release('0.6.0')], [self::UPDATE => 1], [UpdatePluginCommand::VERSION, '0.6.0']);
+        $cmd = $this->command([self::RELEASES => self::release('2.0.0')], [self::UPDATE => 1], [UpdatePluginCommand::VERSION, '2.0.0']);
         $this->assertSame(0, $cmd->update());
         $this->assertSame([self::UPDATE, self::UNINSTALL, self::INSTALL], $cmd->ran);
     }
@@ -149,7 +150,7 @@ final class UpdatePluginCommandTest extends TestCase
     public function testAFailedReinstallPutsThisVersionBack(): void
     {
         $cmd = $this->command(
-            [self::RELEASES => self::release('0.6.0')],
+            [self::RELEASES => self::release('2.0.0')],
             [self::INSTALL => 1],
             [UpdatePluginCommand::VERSION, null, UpdatePluginCommand::VERSION]
         );
@@ -164,7 +165,7 @@ final class UpdatePluginCommandTest extends TestCase
     /** A failed uninstall leaves the plugin alone: no install, no restore. */
     public function testAFailedUninstallInstallsNothing(): void
     {
-        $cmd = $this->command([self::RELEASES => self::release('0.6.0')], [self::UNINSTALL => 1], [UpdatePluginCommand::VERSION]);
+        $cmd = $this->command([self::RELEASES => self::release('2.0.0')], [self::UNINSTALL => 1], [UpdatePluginCommand::VERSION]);
         $this->assertSame(1, $cmd->update());
         $this->assertSame([self::UPDATE, self::UNINSTALL], $cmd->ran);
     }
@@ -175,14 +176,14 @@ final class UpdatePluginCommandTest extends TestCase
         $path = ['require' => [self::PKG => 'dev-main'], 'repositories' => [['type' => 'path', 'url' => '/src/terminus-gcdn-plugin']]];
         $dev = ['require' => [self::PKG => 'dev-some-branch']];
         foreach ([$path, $dev] as $plugins) {
-            $cmd = $this->command([self::RELEASES => self::release('0.6.0')], [], [], $plugins);
+            $cmd = $this->command([self::RELEASES => self::release('2.0.0')], [], [], $plugins);
             $this->assertSame(0, $cmd->update());
             $this->assertSame([], $cmd->ran);
             $this->assertStringContainsString('installed from a local checkout, so gcdn:update leaves it alone', $this->plain());
         }
 
         // A released install's composer.json doesn't count.
-        $cmd = $this->command([self::RELEASES => self::release('0.6.0')], [], ['0.6.0'], ['require' => [self::PKG => '^0.5.1']]);
+        $cmd = $this->command([self::RELEASES => self::release('2.0.0')], [], ['2.0.0'], ['require' => [self::PKG => '^1.0.0']]);
         $cmd->update();
         $this->assertSame([self::UPDATE], $cmd->ran);
     }

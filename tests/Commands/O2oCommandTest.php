@@ -197,4 +197,16 @@ final class O2oCommandTest extends CommandHarness
         $this->assertSame(1, $this->o2o('nope.example.com', $this->domain(F::PENDING)));
         $this->assertStringContainsString('Domain not found on my-site.live. Add it first:', $this->plain());
     }
+
+    public function testPlainOutput(): void
+    {
+        $cmd = new O2oCommand();
+        $this->wire($cmd);
+        $this->domainsList($this->domain(F::CANDIDATE));
+        $cmd->o2o('my-site.live', null, ['plain' => true]);
+        $out = $this->plain();
+        $this->assertStringNotContainsString('│', $out);
+        $this->assertMatchesRegularExpression('/^ *Type: CNAME \\(Proxied\\)$/m', $out);
+        $this->assertMatchesRegularExpression('/^ *Value: fe\\.cfp1c\\.edge\\.pantheon\\.io/m', $out);
+    }
 }

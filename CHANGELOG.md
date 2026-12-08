@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.0.0 (unreleased)
+
+From 1.0.0 the plugin follows semantic versioning: command names, options and exit codes change only in a new major version.
+
+### Upgrading
+
+- **From 0.5.1:** run `terminus gcdn:update`. Terminus recorded 0.5.1 as `^0.5.1`, which stops below 0.6.0, so `terminus self:plugin:update` can't reach 1.0.0; `gcdn:update` reinstalls the plugin instead.
+- **From 0.4.0 or earlier:** reinstall once:
+
+  ```
+  terminus self:plugin:uninstall pantheon-systems/terminus-gcdn-plugin
+  terminus self:plugin:install pantheon-systems/terminus-gcdn-plugin
+  ```
+- **From 1.0.0 on:** Terminus records `^1.0.0`, so `terminus self:plugin:update` (or `gcdn:update`) reaches every 1.x release without a reinstall.
+
+### Added
+
+- **`gcdn:verify` offers HTTP validation** while the certificate waits on its DNS record and ownership is confirmed: switch DNS to Pantheon, then run `gcdn:verify … --method=http`. Recommended only for troubleshooting a managed certificate; never offered for domains served through another Cloudflare account.
+- **`--plain`** on `gcdn:verify`, `gcdn:dns`, `gcdn:o2o` and `gcdn:challenge`: no tables or colors, one field per line, for copying records. The default output is unchanged.
+- **`gcdn:cert:*`: self-service custom certificates on Next-Gen GCDN** (EDRT-9974), for organizations with the custom certificate add-on: `allotment`, `csr`, `csr:list`, `upload`, `apply`, `list`, `remove` and `delete`. Pantheon generates and keeps the private key; the plugin refuses to send one. Errors are shown as the server sends them. Renewals at the limit, retired and expired certificates, and `--delete-retired` follow the server's renewal rules (EDRT-10008).
+  `gcdn:cert:list` prints each certificate as its own table (ID on top, one domain per line), so IDs and domains stay whole in an 80-column terminal. `--plain` prints `Label: value` lines; `--format` and `--fields` print rows (with an `environment` field). It lists 10 certificates, latest-expiring first, unless `--limit` or `--all` says otherwise. Given `<site>` alone, it lists every environment's certificates (one request per environment); every other `gcdn:cert` command still takes `<site>.<env>`.
+
+### Fixed
+
+- `gcdn:verify --method=http` and `gcdn:challenge --method=http` now refuse HTTP for a domain served through another Cloudflare account even after ownership is confirmed. That account's proxy intercepts HTTP validation.
+
 ## 0.5.1 (2026-11-03)
 
 ### Fixed

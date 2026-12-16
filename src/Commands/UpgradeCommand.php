@@ -58,7 +58,7 @@ class UpgradeCommand extends TerminusCommand implements SiteAwareInterface, Requ
         ]);
 
         // Re-running on a migrated site succeeds (the migration is
-        // idempotent), so any error is a real failure (U1). Titan's error
+        // idempotent), so any error is a real failure (U1). The API's error
         // bodies are usually bare JSON strings, e.g. "Bad params" (U2).
         if ($migrateResponse->isError()) {
             $status = 'HTTP ' . $migrateResponse->getStatusCode();

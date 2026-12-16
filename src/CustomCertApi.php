@@ -9,10 +9,10 @@ use Pantheon\Terminus\Request\RequestOperationResult;
 /**
  * Class CustomCertApi.
  *
- * Client for Ygg's customer custom certificate routes (EDRT-9976), called with
+ * Client for Pantheon's customer custom certificate API routes, called with
  * relative paths like gcdn:verify, so core Terminus adds the session and the
- * Ygg host. Ygg checks access, entitlement and the certificate itself, and
- * calls site-certificates; Cloudflare keeps the private key. Request bodies
+ * API host. The API checks access, entitlement and the certificate itself;
+ * Cloudflare keeps the private key. Request bodies
  * are sent as JSON (core encodes form_params as JSON).
  *
  * The bodies carry only public material (CSRs and certificates). A private key

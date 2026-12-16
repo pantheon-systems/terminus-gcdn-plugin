@@ -18,9 +18,9 @@ final class DcvZones
      * one of these zones; the ID appears in the public DCV CNAME target,
      * so these values are not secret.
      *
-     * The domains API now serves `challenges.dcv_delegation` (EDRT-9618),
-     * which ChallengeState prefers. Keep this table anyway: hostnames
-     * verified before EDRT-9618 never poll again, so they never get the API
+     * The domains API now serves `challenges.dcv_delegation`, which
+     * ChallengeState prefers. Keep this table anyway: hostnames verified
+     * before the API served it never poll again, so they never get the API
      * value. Update it (and release) when a customer zone is added.
      */
     public const DCV_IDS = [

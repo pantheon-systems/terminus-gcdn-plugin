@@ -1,13 +1,27 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.1 (2026-12-16)
+
+### Upgrading
+
+- **From 1.0.0:** `terminus gcdn:update` or `terminus self:plugin:update`.
+
+### Fixed
+
+- `gcdn:cert:upload` no longer prints "(, served no domain)" when Pantheon deletes a certificate to make room without saying why. It prints "Deleted certificate <id> (served no domain) to make room."
+
+### Documentation
+
+- README: after a wildcard renewal from a new CSR, subdomains the old certificate's wildcard covered keep it until `gcdn:cert:apply`. Full `gcdn:cert:upload` and `gcdn:cert:list` options, `gcdn:cert:*` in Help, custom certificates in the intro. 0.5.0 needs a reinstall to reach 1.x.
+
+## 1.0.0 (2026-12-08)
 
 From 1.0.0 the plugin follows semantic versioning: command names, options and exit codes change only in a new major version.
 
 ### Upgrading
 
 - **From 0.5.1:** run `terminus gcdn:update`. Terminus recorded 0.5.1 as `^0.5.1`, which stops below 0.6.0, so `terminus self:plugin:update` can't reach 1.0.0; `gcdn:update` reinstalls the plugin instead.
-- **From 0.4.0 or earlier:** reinstall once:
+- **From 0.5.0 or earlier:** reinstall once. 0.5.0's `gcdn:update` reports "Updated to v1.0.0" without reaching it:
 
   ```
   terminus self:plugin:uninstall pantheon-systems/terminus-gcdn-plugin
@@ -19,7 +33,7 @@ From 1.0.0 the plugin follows semantic versioning: command names, options and ex
 
 - **`gcdn:verify` offers HTTP validation** while the certificate waits on its DNS record and ownership is confirmed: switch DNS to Pantheon, then run `gcdn:verify … --method=http`. Recommended only for troubleshooting a managed certificate; never offered for domains served through another Cloudflare account.
 - **`--plain`** on `gcdn:verify`, `gcdn:dns`, `gcdn:o2o` and `gcdn:challenge`: no tables or colors, one field per line, for copying records. The default output is unchanged.
-- **`gcdn:cert:*`: self-service custom certificates on Next-Gen GCDN** (EDRT-9974), for organizations with the custom certificate add-on: `allotment`, `csr`, `csr:list`, `upload`, `apply`, `list`, `remove` and `delete`. Pantheon generates and keeps the private key; the plugin refuses to send one. Errors are shown as the server sends them. Renewals at the limit, retired and expired certificates, and `--delete-retired` follow the server's renewal rules (EDRT-10008).
+- **`gcdn:cert:*`: self-service custom certificates on Next-Gen GCDN**, for organizations with the custom certificate add-on: `allotment`, `csr`, `csr:list`, `upload`, `apply`, `list`, `remove` and `delete`. Pantheon generates and keeps the private key; the plugin refuses to send one. Errors are shown as the server sends them. Renewals at the limit, retired and expired certificates, and `--delete-retired` follow the server's renewal rules.
   `gcdn:cert:list` prints each certificate as its own table (ID on top, one domain per line), so IDs and domains stay whole in an 80-column terminal. `--plain` prints `Label: value` lines; `--format` and `--fields` print rows (with an `environment` field). It lists 10 certificates, latest-expiring first, unless `--limit` or `--all` says otherwise. Given `<site>` alone, it lists every environment's certificates (one request per environment); every other `gcdn:cert` command still takes `<site>.<env>`.
 
 ### Fixed
@@ -46,7 +60,7 @@ From 0.5.0, `terminus gcdn:update` reaches 0.5.1 (same minor version), and from 
 
 ## 0.5.0 (2026-11-03)
 
-Next-gen GCDN readiness (EDRT-9618, EDRT-9789) and User-Agent bypass entries (EDRT-9784).
+Next-gen GCDN readiness and User-Agent bypass entries.
 
 ### Added
 

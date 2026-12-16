@@ -9,10 +9,10 @@ namespace Pantheon\TerminusGCDN;
  * and answers what every command needs: which state the domain is in, and
  * which records to show.
  *
- * `challenges` comes from policy-docs, through titan unchanged. Its booleans
- * are `omitempty`, so a missing key means false, and a missing string means
- * unknown. The keys policy-docs #318 (EDRT-9618) adds are absent until it
- * deploys; ready() then falls back to `verified`.
+ * `challenges` comes from Pantheon's API unchanged. Its booleans are
+ * `omitempty`, so a missing key means false, and a missing string means
+ * unknown. Older API responses don't have the newer keys; ready() then falls
+ * back to `verified`.
  *
  * @package Pantheon\TerminusGCDN
  */
@@ -44,7 +44,7 @@ final class ChallengeState
         return (string) ($this->domain->id ?? '');
     }
 
-    /** The validation method policy-docs sends to Cloudflare: `txt` or `http`. */
+    /** The validation method Pantheon sends to Cloudflare: `txt` or `http`. */
     public function verifyMethod(): string
     {
         return ($this->domain->verify_method ?? 'txt') === 'http' ? 'http' : 'txt';
@@ -80,7 +80,7 @@ final class ChallengeState
     }
 
     /**
-     * `cdn: ""` means domains-status couldn't read policy-docs (P13). A
+     * `cdn: ""` means the domains API couldn't read the domain's CDN state (P13). A
      * missing key keeps the old default, Fastly.
      */
     public function cdnUnavailable(): bool
@@ -116,11 +116,11 @@ final class ChallengeState
 
     /**
      * Pantheon has confirmed ownership, so the DNS records are ready. An OR,
-     * not `??`: the flag is `omitempty`, and absent before #318.
+     * not `??`: the flag is `omitempty`, and absent from older responses.
      *
-     * policy-docs never clears `display_dns_records`, so the flag only counts
+     * Pantheon never clears `display_dns_records`, so the flag only counts
      * while Cloudflare can still activate the domain and its certificate is
-     * still active. A missing status (before #318) keeps the flag's answer.
+     * still active. A missing status (older responses) keeps the flag's answer.
      */
     public function ready(): bool
     {
@@ -208,8 +208,8 @@ final class ChallengeState
     }
 
     /**
-     * Ownership is active but the certificate isn't (P3). Only known once
-     * #318 exposes the Cloudflare status.
+     * Ownership is active but the certificate isn't (P3). Only known when
+     * the API exposes the Cloudflare status.
      */
     public function ownershipDoneCertPending(): bool
     {
@@ -296,8 +296,8 @@ final class ChallengeState
      * without a trailing dot), or null ("contact support").
      *
      * The API's `dcv_delegation` wins when it's well formed. Otherwise the
-     * DcvZones table, permanently: hostnames verified before EDRT-9618
-     * never poll again, so they never get the API value.
+     * DcvZones table, permanently: hostnames verified before the API served
+     * it never poll again, so they never get the API value.
      */
     public function dcv(): ?array
     {
@@ -319,7 +319,7 @@ final class ChallengeState
     }
 
     /**
-     * DNS records from domains-status, with whether each detected value
+     * DNS records from the domains API, with whether each detected value
      * matches its target.
      *
      * @return array<int, array{type:string, value:string, detected:string, status:string, matches:bool}>
@@ -346,7 +346,7 @@ final class ChallengeState
 
     /**
      * The traffic records, one per type (CNAME first, then A, AAAA), with
-     * every value DNS returned. domains-status sends an extra row, with no
+     * every value DNS returned. The domains API sends an extra row, with no
      * target, for each additional detected value.
      *
      * @return array<int, array{type:string, value:string, detected:string[], status:string, matches:bool}>

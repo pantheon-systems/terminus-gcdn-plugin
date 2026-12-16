@@ -13,7 +13,7 @@ use Pantheon\Terminus\Request\RequestOperationResult;
  * (`/bot-bypass/v1/sites/{site}/token`).
  *
  * Core Terminus prepends `/api/` to every relative request path and proxies
- * that family to Yggdrasil, so a pantheonapi-native route must be called with
+ * that family to Pantheon's API, so a pantheonapi-native route must be called with
  * an absolute URL. That branch of Request::request() does not add the
  * Authorization header, so it is set here. This mirrors core's SecretsApi.
  *

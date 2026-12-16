@@ -4,16 +4,16 @@ namespace Pantheon\TerminusGCDN\Tests\Support;
 
 /**
  * Names for the domain fixtures in tests/fixtures/domains/, one per state in
- * the EDRT-9618 follow-up's expected-output table.
+ * the expected-output table for the challenge keys.
  *
- * Shapes follow domains-status `dto.go` (`target_dns`, `dns_status_details`)
- * and policy-docs #318 (`challenges`). Replace them with sanitized real
+ * Shapes follow the domains API (`target_dns`, `dns_status_details`,
+ * `challenges`). Replace them with sanitized real
  * responses, captured read-only from a test site, when available.
  */
 final class DomainFixtures
 {
-    /** Challenge keys policy-docs #318 adds. Absent before it deploys. */
-    public const EDRT_9618_KEYS = [
+    /** Newer challenge keys. Absent from older API responses. */
+    public const CHALLENGE_KEYS = [
         'display_dns_records',
         'dcv_delegation',
         'cloudflare_routed_o2o_candidate',

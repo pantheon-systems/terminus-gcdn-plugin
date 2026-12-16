@@ -69,14 +69,14 @@ abstract class CommandHarness extends TestCase
     }
 
     /**
-     * Loads a domain fixture, optionally without the EDRT-9618 challenge
-     * keys (as the API returns before policy-docs #318 deploys).
+     * Loads a domain fixture, optionally without the newer challenge keys
+     * (as older API responses lack them).
      */
-    protected function domain(string $name, bool $withEdrt9618Keys = true): object
+    protected function domain(string $name, bool $withChallengeKeys = true): object
     {
         $domain = $this->fixture('domains/' . $name . '.json');
-        if (!$withEdrt9618Keys && isset($domain->challenges) && is_object($domain->challenges)) {
-            foreach (DomainFixtures::EDRT_9618_KEYS as $key) {
+        if (!$withChallengeKeys && isset($domain->challenges) && is_object($domain->challenges)) {
+            foreach (DomainFixtures::CHALLENGE_KEYS as $key) {
                 unset($domain->challenges->{$key});
             }
         }

@@ -2,7 +2,7 @@
 
 [![Actively Maintained](https://img.shields.io/badge/Pantheon-Actively_Maintained-yellow?logo=pantheon&color=FFDC28)](https://docs.pantheon.io/oss-support-levels#actively-maintained)
 
-A Terminus plugin for upgrading a site to GCDN with bot protection, managing the DNS migration for your existing domains, and retrieving bot-bypass tokens for your own monitors and automation.
+A Terminus plugin for upgrading a site to GCDN with bot protection, managing the DNS migration for your existing domains, retrieving bot-bypass tokens for your own monitors and automation, and managing custom certificates on Next-Gen GCDN.
 
 ## Installation
 
@@ -184,8 +184,8 @@ If your organization has the custom certificate add-on, you can put your own cer
 terminus gcdn:cert:allotment <site>.<env>
 terminus gcdn:cert:csr <site>.<env> <domain>... [--file=<path>]
 terminus gcdn:cert:csr:list <site>.<env> [--pem]
-terminus gcdn:cert:upload <site>.<env> <certificate> [--chain=<file>] [--contact-email=<email>] [--delete-retired]
-terminus gcdn:cert:list <site>.<env>
+terminus gcdn:cert:upload <site>.<env> <certificate> [--chain=<file>] [--contact-email=<email>] [--contact-first-name=<name>] [--contact-last-name=<name>] [--delete-retired]
+terminus gcdn:cert:list <site>[.<env>] [--limit=<n>] [--all] [--plain]
 terminus gcdn:cert:apply <site>.<env> <cert-id> <domain>
 terminus gcdn:cert:remove <site>.<env> <cert-id> <domain>
 terminus gcdn:cert:delete <site>.<env> <cert-id>
@@ -194,9 +194,9 @@ terminus gcdn:cert:delete <site>.<env> <cert-id>
 1. **Generate a CSR** with `gcdn:cert:csr`, naming the domains. A wildcard (`*.example.com`) covers one level. The first domain becomes the common name; the CSR's organization and location are Pantheon's, and your CA uses its own validated details. The key is ECDSA P-256.
 2. **Have your CA sign it.**
 3. **Upload the certificate** with `gcdn:cert:upload`. Pantheon matches it to its CSR, installs it on its domains, and on the environment's other custom domains a wildcard in it covers (except domains that use another custom certificate: replace theirs with `gcdn:cert:apply`). The certificate may be a full chain.
-4. **Check it** with `gcdn:cert:list`.
+4. **Check it** with `gcdn:cert:list`. It lists 10 certificates, latest-expiring first; `--all` lists every one, and `<site>` alone lists every environment's.
 
-- **Renewing:** upload the new certificate (from a new CSR, or the same one) while the old one is installed. It takes over the domains with no gap. A renewal works even when your organization has no free slot: a certificate and its renewal count once until the old one no longer serves any domain. Then delete the old one with `gcdn:cert:delete`.
+- **Renewing:** upload the new certificate (from a new CSR, or the same one) while the old one is installed. It takes over the domains with no gap. If you renew a wildcard certificate from a new CSR, subdomains the old certificate's wildcard covered keep the old certificate: the upload lists them as skipped. Run `gcdn:cert:apply` for each. A renewal works even when your organization has no free slot: a certificate and its renewal count once until the old one no longer serves any domain. Then delete the old one with `gcdn:cert:delete`; its confirmation lists any domain still on it, which would switch to Pantheon's managed certificate.
 - **Limits:** `gcdn:cert:allotment` shows your organization's limit and usage. Certificates that serve no domain, and expired ones, don't count toward the limit, but every stored certificate counts toward a ceiling of twice the limit. At the ceiling, `--delete-retired` lets the upload delete this site's certificates that serve no domain, for automation that can't stop at a prompt.
 - **Reverting:** `gcdn:cert:remove` (one domain) and `gcdn:cert:delete` (the whole certificate) switch domains to Pantheon's managed certificate. Your certificate keeps serving until the managed one is issued, usually within minutes. To replace a compromised certificate, upload the replacement first, then delete the old one.
 - `remove` and `delete` ask for confirmation; `-y` skips it. `delete` lists the domains that will switch.
@@ -212,7 +212,7 @@ terminus gcdn:update
 
 This checks the latest release on GitHub, updates the plugin, and confirms the installed version. When Terminus can't update it in place (from 0.x to 1.0, or later to a new major version), it reinstalls the plugin. A plugin installed from a local checkout is left alone. From 1.0.0 on, `terminus self:plugin:update` also reaches every 1.x release.
 
-From 0.4.0 or earlier, reinstall once instead, because those versions' `gcdn:update` can't move to a new minor version:
+From 0.5.0 or earlier, reinstall once instead, because those versions' `gcdn:update` can't move to a new minor version (0.5.0's reports "Updated to v1.0.0" without reaching it):
 
 ```
 terminus self:plugin:uninstall pantheon-systems/terminus-gcdn-plugin
@@ -240,4 +240,4 @@ Before tagging a release, set `VERSION` in `src/Commands/UpdatePluginCommand.php
 
 ## Help
 
-Run `terminus help gcdn:upgrade`, `terminus help gcdn:dns`, `terminus help gcdn:verify`, `terminus help gcdn:challenge`, `terminus help gcdn:o2o`, `terminus help gcdn:bot-bypass`, `terminus help gcdn:ua-bypass:list`, `terminus help gcdn:ua-bypass:add`, `terminus help gcdn:ua-bypass:remove`, or `terminus help gcdn:update` for details on each command.
+Run `terminus help gcdn:upgrade`, `terminus help gcdn:dns`, `terminus help gcdn:verify`, `terminus help gcdn:challenge`, `terminus help gcdn:o2o`, `terminus help gcdn:bot-bypass`, `terminus help gcdn:ua-bypass:list`, `terminus help gcdn:ua-bypass:add`, `terminus help gcdn:ua-bypass:remove`, `terminus help gcdn:cert:allotment`, `terminus help gcdn:cert:csr`, `terminus help gcdn:cert:csr:list`, `terminus help gcdn:cert:upload`, `terminus help gcdn:cert:list`, `terminus help gcdn:cert:apply`, `terminus help gcdn:cert:remove`, `terminus help gcdn:cert:delete`, or `terminus help gcdn:update` for details on each command.

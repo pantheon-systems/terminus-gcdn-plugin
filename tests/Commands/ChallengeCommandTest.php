@@ -9,7 +9,7 @@ use Pantheon\TerminusGCDN\Tests\Support\DomainFixtures as F;
 
 /**
  * gcdn:challenge. A `--method` toggle is a PATCH that queues an UPDATE in
- * policy-docs (ssl resent to Cloudflare), so every test asserts the exact
+ * Pantheon (ssl resent to Cloudflare), so every test asserts the exact
  * writes.
  */
 final class ChallengeCommandTest extends CommandHarness

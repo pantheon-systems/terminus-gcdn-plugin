@@ -65,9 +65,9 @@ final class RealRequestPipelineTest extends TestCase
         $this->assertSame('www.example.com', $result->getData()[0]->id);
     }
 
-    public function testTitanJsonStringBodyDecodesToAString(): void
+    public function testApiJsonStringBodyDecodesToAString(): void
     {
-        // Titan's hostname PATCH answers with a JSON string, not an object.
+        // The API's hostname PATCH answers with a JSON string, not an object.
         $result = $this->request([new Response(200, [], '"Hostname updated successfully."')])
             ->request('sites/abc/environments/live/hostnames/x', ['method' => 'PATCH', 'form_params' => ['verify_method' => 'http']]);
         $this->assertFalse($result->isError());
@@ -77,7 +77,7 @@ final class RealRequestPipelineTest extends TestCase
 
     public function testEmptyFormParamsSendsAnEmptyJsonObject(): void
     {
-        // Force Recheck relies on titan receiving `{}` (a zero-length body is a 400).
+        // Force Recheck relies on the API receiving `{}` (a zero-length body is a 400).
         $this->request([new Response(200, [], '"Hostname updated successfully."')])
             ->request('sites/abc/environments/live/hostnames/x', ['method' => 'PATCH', 'form_params' => (object) []]);
         $this->assertSame('{}', (string) $this->history[0]['request']->getBody());

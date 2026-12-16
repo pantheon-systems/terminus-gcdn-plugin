@@ -9,11 +9,9 @@ use Pantheon\TerminusGCDN\Tests\Support\CommandHarness;
 /**
  * gcdn:upgrade.
  *
- * Titan's `POST sites/{id}/workflows` answers 202 on success. Its errors are
- * bare JSON strings ("Bad params\n", "Forbidden\n", "Conflict\n"), and a
- * re-run on a migrated site succeeds, because policy-docs' migration is
- * idempotent (titan-mt `yggdrasil/web/request.py:56-176`, policy-docs
- * `site_env.go:381-430`).
+ * The API's `POST sites/{id}/workflows` answers 202 on success. Its errors
+ * are bare JSON strings ("Bad params\n", "Forbidden\n", "Conflict\n"), and a
+ * re-run on a migrated site succeeds, because the migration is idempotent.
  */
 final class UpgradeCommandTest extends CommandHarness
 {
@@ -85,7 +83,7 @@ final class UpgradeCommandTest extends CommandHarness
         $this->upgrade('my-site', $this->apiResult(400, (object) ['message' => 'A cdn_migration workflow is already in progress']));
     }
 
-    /** U2: titan's string error bodies are kept. */
+    /** U2: the API's string error bodies are kept. */
     public function testU2StringErrorBodyIsKept(): void
     {
         try {

@@ -130,9 +130,9 @@ final class ChallengeStateTest extends TestCase
     }
 
     /**
-     * policy-docs never clears display_dns_records, so ready() follows the
+     * Pantheon never clears display_dns_records, so ready() follows the
      * Cloudflare status: every status in cloudflare-go v7.11.0, plus an
-     * unknown one and none (before #318).
+     * unknown one and none (older responses).
      */
     public static function statuses(): array
     {
@@ -198,7 +198,7 @@ final class ChallengeStateTest extends TestCase
 
     public function testTrafficRecordsGroupExtraDetectedRows(): void
     {
-        // domains-status as frankensteingym.com returned it (2026-11-03): an extra row, with no
+        // The domains API as it answered for a real domain (2026-11-03): an extra row, with no
         // target, for each additional detected address.
         $row = fn($type, $value, $detected) => ['type' => $type, 'value' => $value, 'detected_value' => $detected, 'status' => 'action_required'];
         $state = $this->state([], ['dns_status_details' => ['dns_records' => [

@@ -164,7 +164,10 @@ final class CustomCertCommandTest extends CommandHarness
             'failed_hostnames' => [],
             'expires' => '2027-03-04T00:16:44Z',
             'contact' => ['email' => 'it@example.com', 'first_name' => 'Jane', 'last_name' => 'Doe'],
-            'auto_deleted' => [['id' => 13, 'environment' => 'live', 'reason' => 'retired']],
+            'auto_deleted' => [
+                ['id' => 13, 'environment' => 'live', 'reason' => 'retired'],
+                ['id' => 14, 'environment' => 'live', 'reason' => null],
+            ],
         ])));
 
         $rows = $cmd->upload('my-site.live', self::CERT_PEM, [
@@ -182,6 +185,8 @@ final class CustomCertCommandTest extends CommandHarness
         $this->assertSame(['example.com', 'www.example.com', 'blog.example.com'], array_column($rows, 'hostname'));
         $log = $this->logger->text();
         $this->assertStringContainsString('Deleted certificate 13 (retired, served no domain) to make room.', $log);
+        $this->assertStringContainsString('Deleted certificate 14 (served no domain) to make room.', $log);
+        $this->assertStringNotContainsString('(, served', $log);
         $this->assertStringContainsString('Uploaded certificate 81, which expires 2027-03-04.', $log);
         $this->assertStringContainsString('Expiry contact: Jane Doe it@example.com', $log);
     }

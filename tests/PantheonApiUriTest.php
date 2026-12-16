@@ -24,9 +24,9 @@ final class PantheonApiUriTest extends TestCase
     public function testHermesSandboxHostIsRewrittenToPantheonapi(): void
     {
         $this->assertSame(
-            'https://pantheonapi.sandbox-edrt-cloudflare-integration.sbx02.pantheon.io:443/bot-bypass/v1',
+            'https://pantheonapi.sandbox-example.sbx02.pantheon.io:443/bot-bypass/v1',
             PantheonApiUri::base(
-                $this->config(['host' => 'hermes.sandbox-edrt-cloudflare-integration.sbx02.pantheon.io']),
+                $this->config(['host' => 'hermes.sandbox-example.sbx02.pantheon.io']),
                 'bot-bypass/v1'
             )
         );

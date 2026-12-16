@@ -11,7 +11,7 @@ use Pantheon\Terminus\Exceptions\TerminusException;
  * No I/O, so it is unit-testable without a network.
  *
  * The entry and hostname rules mirror the ua-bypass function's validate.ts
- * (EDRT-9779) so a typo fails before a round trip; the server still enforces
+ * so a typo fails before a round trip; the server still enforces
  * them. Messages name the rule broken, never the value.
  *
  * @package Pantheon\TerminusGCDN
@@ -21,7 +21,7 @@ final class UABypassResponse
     public const ENTRY_MAX_LENGTH = 256;
 
     /**
-     * Entries per hostname; mirrors policy-docs' cap so the limit message can
+     * Entries per hostname; mirrors the server's cap so the limit message can
      * name the number.
      */
     public const ENTRY_LIMIT = 8;

@@ -17,14 +17,14 @@ use Pantheon\TerminusGCDN\CustomCertResponse;
 /**
  * Class CustomCertCommand.
  *
- * Customer custom certificates on Next-Gen GCDN (EDRT-9974): generate a CSR,
+ * Customer custom certificates on Next-Gen GCDN: generate a CSR,
  * upload the certificate a CA signs from it, apply it to more domains, and
  * revert to Pantheon's managed certificate. Pantheon generates and keeps the
  * private key; customers never send one.
  *
- * Thin client of Ygg's custom certificate routes (EDRT-9976), which check the
+ * Thin client of Pantheon's custom certificate API routes, which check the
  * site role, the organization's custom certificate add-on and limit, and the
- * certificate. Errors are shown as Ygg sends them.
+ * certificate. Errors are shown as the API sends them.
  *
  * @package Pantheon\TerminusGCDN\Commands
  */
@@ -82,7 +82,7 @@ class CustomCertCommand extends TerminusCommand implements SiteAwareInterface, R
             'used' => (int) ($allotment->used ?? 0),
             'remaining' => (int) ($allotment->remaining ?? 0),
         ];
-        // records and ceiling come with the renewal rules (EDRT-10008); older servers don't send them.
+        // records and ceiling come with the renewal rules; older servers don't send them.
         if (isset($allotment->records, $allotment->ceiling)) {
             $properties['records'] = (int) $allotment->records;
             $properties['ceiling'] = (int) $allotment->ceiling;
@@ -287,9 +287,12 @@ class CustomCertCommand extends TerminusCommand implements SiteAwareInterface, R
 
         foreach ((array) ($result->auto_deleted ?? []) as $deleted) {
             if (is_object($deleted)) {
+                $reason = trim((string) ($deleted->reason ?? ''));
                 $this->log()->notice(
-                    'Deleted certificate {id} ({reason}, served no domain) to make room.',
-                    ['id' => (string) ($deleted->id ?? ''), 'reason' => (string) ($deleted->reason ?? '')]
+                    $reason === ''
+                        ? 'Deleted certificate {id} (served no domain) to make room.'
+                        : 'Deleted certificate {id} ({reason}, served no domain) to make room.',
+                    ['id' => (string) ($deleted->id ?? ''), 'reason' => $reason]
                 );
             }
         }

@@ -15,7 +15,7 @@ use Pantheon\TerminusGCDN\ChallengeState;
  *
  * Shows or toggles the certificate challenge method (DNS or HTTP) for
  * domains on a Cloudflare-migrated site. A toggle is a hostname PATCH that
- * makes policy-docs resend the hostname to Cloudflare, so it's refused for
+ * makes Pantheon resend the hostname to Cloudflare, so it's refused for
  * domains that are active or whose DNS records are already ready.
  *
  * @package Pantheon\TerminusGCDN\Commands
@@ -315,7 +315,7 @@ class ChallengeCommand extends TerminusCommand implements SiteAwareInterface, Re
 
     private function renderChallengeInfo(ChallengeState $state, bool $wasToggled, ?string $toggledTo): void
     {
-        // The re-GET may still show the old method while policy-docs
+        // The re-GET may still show the old method while Pantheon
         // processes the change.
         $isHttp = ($toggledTo ?? $state->verifyMethod()) === 'http';
 

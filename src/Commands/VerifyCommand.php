@@ -17,7 +17,7 @@ use Pantheon\TerminusGCDN\ChallengeState;
  * records it needs.
  *
  * The recheck is the dashboard's Force Recheck: a hostname PATCH that makes
- * policy-docs resend the hostname to Cloudflare and poll it again. Nothing
+ * Pantheon resend the hostname to Cloudflare and poll it again. Nothing
  * on the server limits it, and each one is a Cloudflare API call on a shared
  * account budget, so this command limits it (see RECHECK_COOLDOWN).
  *
@@ -126,7 +126,7 @@ class VerifyCommand extends TerminusCommand implements SiteAwareInterface, Reque
         }
 
         // Writes, for GCDN custom domains only (P1): the recheck, then the
-        // verify-ownership POST that lets titan complete an active domain.
+        // verify-ownership POST that lets Pantheon complete an active domain.
         // --no-recheck makes no writes at all, and neither does a status a
         // recheck can't fix (blocked, being deleted, ...). A zone hold is the
         // exception: once the owner releases it, the recheck is the fix.
@@ -320,7 +320,7 @@ class VerifyCommand extends TerminusCommand implements SiteAwareInterface, Reque
      *
      * Cloudflare (or Pantheon, for a domain served through Cloudflare) only
      * checks records, so a recheck before any of them is in DNS only restarts
-     * policy-docs' polling: about 140 Cloudflare calls over two hours, from
+     * Pantheon's polling: about 140 Cloudflare calls over two hours, from
      * an account-wide budget. A failed lookup counts as in place.
      */
     private function nothingToCheck(ChallengeState $state, array $found): ?string
@@ -415,7 +415,7 @@ class VerifyCommand extends TerminusCommand implements SiteAwareInterface, Reque
      * Only this machine's own last recheck counts. A recent Cloudflare status
      * read (`cloudflare_status_observed_at`) doesn't: a poll only reads the
      * status, while the PATCH makes Cloudflare check the domain again, and
-     * every PATCH restarts policy-docs' 10-30 second polling, so that time is
+     * every PATCH restarts Pantheon's 10-30 second polling, so that time is
      * nearly always recent right after a domain is added or rechecked.
      */
     private function recheckWait($site, $env, ChallengeState $state): ?int
@@ -441,9 +441,8 @@ class VerifyCommand extends TerminusCommand implements SiteAwareInterface, Reque
     }
 
     /**
-     * The verify-ownership POST. Titan reads policy-docs and, only when
-     * Cloudflare has activated the hostname, completes it (titan's own
-     * record and the policy doc). Its errors never hide the status (P4).
+     * The verify-ownership POST. Pantheon checks the hostname and, only
+     * when Cloudflare has activated it, completes the domain. Its errors never hide the status (P4).
      */
     private function notifyVerifyOwnership($site, $env, string $hostname): void
     {

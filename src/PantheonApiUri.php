@@ -10,7 +10,7 @@ use Consolidation\Config\ConfigInterface;
  * Builds the absolute base URI of a pantheonapi-native service.
  *
  * Core Terminus prepends `/api/` to every relative request path and proxies
- * that family to Yggdrasil, so a pantheonapi-native route must be called with
+ * that family to Pantheon's API, so a pantheonapi-native route must be called with
  * an absolute URL. The host resolution is the same as core's SecretsApi so the
  * commands work against a sandbox: it honours papi_* overrides, rewrites a
  * hermes sandbox host to its pantheonapi counterpart, and falls back to the

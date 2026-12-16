@@ -11,10 +11,10 @@ use Pantheon\Terminus\Exceptions\TerminusException;
  * except reading a certificate file the customer names, so it's unit-testable
  * without a network.
  *
- * Ygg (EDRT-9976) answers errors as `{"code", "message", ...}`. Its messages
+ * The API answers errors as `{"code", "message", ...}`. Its messages
  * are written for customers and carry the details (limits, certificate IDs,
  * hostnames), so they're shown as sent, with a Terminus hint added for some
- * codes. Ygg's access check answers before the handler, in plain text with no
+ * codes. The API's access check answers before the handler, in plain text with no
  * code: 401 for no session, 404 for a role below Team Member on a write.
  *
  * @package Pantheon\TerminusGCDN

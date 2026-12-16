@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
- * gcdn:verify: one test per state, with the EDRT-9618 keys present and
+ * gcdn:verify: one test per state, with the newer challenge keys present and
  * absent, plus the recheck (Force Recheck PATCH), its cooldown and the
  * write-safety rules. Tests named after a bug ID are its regression test.
  */
@@ -101,7 +101,7 @@ final class VerifyCommandTest extends CommandHarness
             'active, keys absent' => [F::ACTIVE, false, 'Cloudflare: ownership and certificate active', 0, 'post'],
             'active before cutover' => [F::ACTIVE_BEFORE_CUTOVER, true, 'Cloudflare: ownership and certificate active', 0, 'post'],
             'ready' => [F::READY, true, 'Cloudflare: DNS records ready (confirmed by Pantheon)', 0, 'recheck'],
-            'ready, keys absent (before #318)' => [F::READY, false, 'Cloudflare: ownership and certificate pending', 1, 'recheck'],
+            'ready, keys absent (older response)' => [F::READY, false, 'Cloudflare: ownership and certificate pending', 1, 'recheck'],
             'ready, moved' => [F::READY_MOVED, true, 'Cloudflare: DNS records ready (confirmed by Pantheon)', 0, 'recheck'],
             'ready, moved, cert lost' => [F::READY_MOVED_CERT_LOST, true, 'Cloudflare: ownership not confirmed yet', 1, 'recheck'],
             'blocked' => [F::BLOCKED, true, 'Cloudflare: action required (status: blocked)', 1, 'none'],
@@ -224,7 +224,7 @@ final class VerifyCommandTest extends CommandHarness
 
     public function testTrafficTableGroupsRowsAndLabelsCloudflareAddresses(): void
     {
-        // frankensteingym.com, proxied by its own Cloudflare zone (2026-11-03).
+        // A real domain, proxied by its own Cloudflare zone (2026-11-03).
         $domain = $this->domain(F::READY);
         $row = fn($type, $value, $detected) => (object) ['type' => $type, 'target_value' => $value, 'detected_value' => $detected, 'status' => 'action_required'];
         $domain->dns_status_details->dns_records = [
@@ -890,7 +890,7 @@ final class VerifyCommandTest extends CommandHarness
         $this->assertRow($out, 'Try again shortly.');
     }
 
-    /** EDRT-9974: ownership confirmed, certificate waiting on its DNS record: HTTP validation is offered. */
+    /** Ownership confirmed, certificate waiting on its DNS record: HTTP validation is offered. */
     public function testHttpValidationOptionWhileTheCertificateWaitsOnDns(): void
     {
         $domain = $this->domain(F::PENDING_CERT);

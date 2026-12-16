@@ -9,7 +9,7 @@ final class CloudflareIpsTest extends TestCase
 {
     public function testCloudflareProxyAddresses(): void
     {
-        // frankensteingym.com behind its own Cloudflare zone (2026-11-03).
+        // A real domain behind its own Cloudflare zone (2026-11-03).
         foreach (['104.21.39.242', '172.67.172.41', '2606:4700:3032::6815:27f2', '2606:4700:3033::ac43:ac29'] as $ip) {
             $this->assertTrue(CloudflareIps::contains($ip), $ip);
         }

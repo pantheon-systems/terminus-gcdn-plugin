@@ -66,7 +66,7 @@ trait DomainOutputTrait
 
     /**
      * "Cloudflare status: hostname pending, certificate active (as of ...)",
-     * so a stale status is visible as stale. Nothing before #318 deploys.
+     * so a stale status is visible as stale. Older responses have no status.
      */
     protected function writeCloudflareStatus(ChallengeState $state, string $pad = ''): void
     {
@@ -763,7 +763,7 @@ trait DomainOutputTrait
         $hostname = $state->hostname();
         $title ??= "DNS records for {$hostname}";
         $records = $state->trafficRecords();
-        // Option 1 is always the CNAME, even when domains-status sends only A/AAAA.
+        // Option 1 is always the CNAME, even when the domains API sends only A/AAAA.
         $target = $state->trafficTarget();
         if ($target !== null && !in_array('CNAME', array_column($records, 'type'), true)) {
             array_unshift($records, ['type' => 'CNAME', 'value' => $target, 'detected' => [], 'status' => '', 'matches' => false]);

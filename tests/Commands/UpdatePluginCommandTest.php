@@ -98,18 +98,18 @@ final class UpdatePluginCommandTest extends TestCase
         $this->assertStringContainsString('is up to date (v' . UpdatePluginCommand::VERSION . ')', $this->plain());
     }
 
-    /** 1.0.0 isn't offered an older or equal release, and is offered a newer one. */
+    /** 1.0.1 isn't offered an older or equal release, and is offered a newer one. */
     public function testOnlyANewerReleaseIsOffered(): void
     {
-        $this->assertSame('1.0.0', UpdatePluginCommand::VERSION);
+        $this->assertSame('1.0.1', UpdatePluginCommand::VERSION);
 
-        foreach (['0.5.1', '0.6.0', '1.0.0', 'v1.0.0', '1.0.0-beta.1'] as $tag) {
+        foreach (['0.5.1', '1.0.0', '1.0.1', 'v1.0.1', '1.0.1-beta.1'] as $tag) {
             $cmd = $this->command([self::RELEASES => self::release($tag)]);
             $cmd->update();
             $this->assertSame([], $cmd->ran, $tag);
         }
 
-        $cmd = $this->command([self::RELEASES => self::release('1.0.1')], [], ['1.0.1']);
+        $cmd = $this->command([self::RELEASES => self::release('1.0.2')], [], ['1.0.2']);
         $cmd->update();
         $this->assertSame([self::UPDATE], $cmd->ran);
     }

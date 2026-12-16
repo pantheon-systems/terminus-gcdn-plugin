@@ -9,7 +9,7 @@ use Pantheon\TerminusGCDN\Tests\Support\DomainFixtures as F;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * gcdn:dns: one test per state, with the EDRT-9618 keys present and absent.
+ * gcdn:dns: one test per state, with the newer challenge keys present and absent.
  * It's read-only: no test may record a write.
  */
 final class DnsCommandTest extends CommandHarness
@@ -38,7 +38,7 @@ final class DnsCommandTest extends CommandHarness
             'active' => [F::ACTIVE, true, 'Cloudflare: ownership and certificate active', true],
             'active, keys absent' => [F::ACTIVE, false, 'Cloudflare: ownership and certificate active', true],
             'ready' => [F::READY, true, 'Cloudflare: DNS records ready (confirmed by Pantheon)', true],
-            'ready, keys absent (before #318)' => [F::READY, false, 'Cloudflare: ownership and certificate pending', false],
+            'ready, keys absent (older response)' => [F::READY, false, 'Cloudflare: ownership and certificate pending', false],
             'ready, moved' => [F::READY_MOVED, true, 'To restart the checks, run "terminus gcdn:verify my-site.live moved.example.com".', true],
             'ready, deleted' => [F::DELETED, true, 'A recheck restores it: run "terminus gcdn:verify my-site.live deleted.example.com".', true],
             'ready, moved, cert lost' => [F::READY_MOVED_CERT_LOST, true, 'Cloudflare: ownership not confirmed yet', false],

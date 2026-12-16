@@ -9,7 +9,7 @@ use Pantheon\TerminusGCDN\Tests\Support\DomainFixtures as F;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * gcdn:o2o: one test per state, with the EDRT-9618 keys present and absent.
+ * gcdn:o2o: one test per state, with the newer challenge keys present and absent.
  * It's read-only: no test may record a write.
  */
 final class O2oCommandTest extends CommandHarness
@@ -36,7 +36,7 @@ final class O2oCommandTest extends CommandHarness
             'pending, keys absent' => [F::PENDING, false, 'Cloudflare: ownership and certificate pending', 1],
             'active' => [F::ACTIVE, true, 'Cloudflare: ownership and certificate active', 0],
             'ready' => [F::READY, true, 'Cloudflare: DNS records ready (confirmed by Pantheon)', 0],
-            'ready, keys absent (before #318)' => [F::READY, false, 'Cloudflare: ownership and certificate pending', 1],
+            'ready, keys absent (older response)' => [F::READY, false, 'Cloudflare: ownership and certificate pending', 1],
             'ready, moved' => [F::READY_MOVED, true, 'Cloudflare paused its checks on this domain (status: moved)', 0],
             'blocked' => [F::BLOCKED, true, 'Cloudflare: action required (status: blocked)', 1],
             'deleted' => [F::DELETED, true, 'Cloudflare marked this domain deleted (status: deleted)', 0],
